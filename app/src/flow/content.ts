@@ -42,20 +42,28 @@ export const BIG_TOPICS_NOTE =
 
 export const TIMEOUT_CHOICES = [20, 30, 60];
 
-// "Why this step?" notes. Each says what the step is based on, without
-// claiming the trial results of the original programs.
+// "Why this step?" notes. Each technique is described in Bothways' own words
+// and credited to the researchers behind it. No program names, trademarks or
+// claims of endorsement, and no claims about the results of the original
+// studies until Bothways itself has been tested.
 export const WHY = {
   link: 'Each partner uses their own phone so private steps (the safety check, prep and debrief) stay private.',
-  safety: 'Joint couple exercises are generally not recommended where there is violence or fear. Each partner is screened privately before anything joint unlocks, and answers are never shown to the other partner.',
-  topic: 'Couples programs usually start with a small, everyday issue so partners can practise the skill before using it on harder topics.',
-  prep: 'Based on Gottman\'s "softened start-up": how a conversation begins tends to predict how it ends. Describing a feeling and a positive need lands better than criticism.',
+  safety: 'Couple exercises are generally not recommended where there is violence or fear. Each partner is screened privately before anything joint unlocks, and answers are never shown to the other partner.',
+  problem: 'Inspired by John and Julie Gottman\'s research on complaints versus criticism: describe the situation and how it affects you, not your partner\'s character. Seeing both views side by side shows you are often describing the same problem from two angles.',
+  topic: 'Couples usually do better starting with a small, everyday issue, so you can practise the skill before using it on harder topics.',
+  prep: 'Your opener combines two ideas. From the Gottmans\' research: how a conversation starts tends to predict how it ends, so start gently. From Marshall Rosenberg\'s work on compassionate communication: say what happened, how you feel, what you need, and make one specific request.',
+  fear: 'Inspired by Sue Johnson\'s research on attachment in couples: arguments often cover a softer worry, like "I don\'t matter to you". Sharing it, only if it feels safe, can change the tone of the whole talk.',
   ready: 'Both partners must opt in before the conversation starts, so nobody is ambushed.',
-  appreciate: 'Goodwill matters as much as technique. Integrative Behavioral Couple Therapy (IBCT) and Gottman both stress acceptance and appreciation, not only scripts.',
-  floor: 'Based on the Speaker-Listener Technique from PREP: one person holds "the floor", and the listener paraphrases before they respond. The goal is understanding, not agreement.',
-  pattern: 'Based on IBCT\'s "unified detachment": describing the cycle you both fall into as a shared pattern, rather than as one person\'s fault.',
+  appreciate: 'Goodwill matters as much as technique. Andrew Christensen and Neil Jacobson\'s work on acceptance, and the Gottmans\' research on fondness and admiration, both stress noticing what you value in each other.',
+  floor: 'Inspired by the speaker-listener technique developed by Howard Markman, Scott Stanley and colleagues: one person holds the floor, and the listener says back what they heard before responding. The goal is understanding, not agreement.',
+  repair: 'The Gottmans\' research found that couples who do well still argue, but they make and accept "repair attempts": small phrases that take the heat out of a moment.',
+  pattern: 'Inspired by Andrew Christensen and Neil Jacobson\'s idea of stepping back together: describing the loop you both fall into as a shared pattern, rather than as one person\'s fault.',
   agree: 'One small, concrete step each keeps the focus on change you can actually make this week.',
-  timeout: 'When people become "flooded" (heart racing, defensive), they stop listening well. Gottman recommends a break of at least 20 minutes, with an agreed return time.',
-  debrief: 'Online couples programs based on IBCT (such as OurRelationship) found that couples were far more likely to finish with light coaching support, so the app offers a coach and reminders.',
+  timeout: 'When people become "flooded" (heart racing, defensive), they stop listening well. The Gottmans recommend a break of at least 20 minutes, with an agreed time to come back.',
+  debrief: 'Research on online couples programs has found that couples are far more likely to finish with light coaching support, so the app offers a coach and reminders.',
 } as const;
+
+export const CREDITS =
+  'Inspired by published research from John and Julie Gottman, Andrew Christensen and Neil Jacobson, Howard Markman and Scott Stanley, Marshall Rosenberg, and Sue Johnson. Bothways is independent and is not affiliated with or endorsed by them or their organisations.';
 
 export type WhyKey = keyof typeof WHY;

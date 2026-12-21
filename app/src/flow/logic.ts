@@ -20,6 +20,9 @@ export type SharedState = {
   // Server-owned: set only by the check-in functions, never by clients.
   checkinDone: Pair<boolean>;
   jointLocked: boolean;
+  // Step 3: each partner names the problem as they see it (shared with the other).
+  problems: Pair<string>;
+  problemDone: Pair<boolean>;
   topic: { text: string; by: Role | null; accepted: boolean };
   prepDone: Pair<boolean>;
   // What each partner chose to share from their prep.
@@ -32,6 +35,8 @@ export type SharedState = {
   paraphrase: string;
   validation: string;
   tries: number;
+  // Latest repair phrase either partner tapped during the talk.
+  repair: null | { by: Role; text: string; at: number };
   patternOk: Pair<boolean>;
   agreements: Pair<string>;
   agreed: Pair<boolean>;
@@ -39,7 +44,15 @@ export type SharedState = {
   debriefDone: Pair<boolean>;
 };
 
-export type Prep = { fact: string; feel: string; need: string; pattern: string; appreciate: string };
+export type Prep = {
+  fact: string;       // observation: what happened, without judgement
+  feel: string;       // feeling
+  need: string;       // what matters underneath
+  request: string;    // a specific, doable ask
+  fear: string;       // the softer worry underneath (optional)
+  pattern: string;    // what I tend to do when this comes up (shared)
+  appreciate: string; // one thing I appreciate (shared)
+};
 export type Debrief = { feel: number; heard: number; note: string };
 
 export type PrivateState = {
@@ -49,6 +62,8 @@ export type PrivateState = {
 };
 
 export type Action =
+  | { type: 'submitProblem'; text: string }
+  | { type: 'editProblem' }
   | { type: 'pickTopic'; text: string }
   | { type: 'acceptTopic' }
   | { type: 'withdrawTopic' }
@@ -60,6 +75,7 @@ export type Action =
   | { type: 'submitParaphrase'; paraphrase: string; validation: string }
   | { type: 'confirmYes' }
   | { type: 'confirmNo' }
+  | { type: 'repair'; text: string }
   | { type: 'patternOk' }
   | { type: 'agree'; text: string }
   | { type: 'startTimeout'; minutes: number }
@@ -72,7 +88,7 @@ const pair = <T,>(v: T): Pair<T> => ({ A: v, B: v });
 export const other = (r: Role): Role => (r === 'A' ? 'B' : 'A');
 export const speakerOf = (s: SharedState): Role => (s.turnIndex === 0 ? 'A' : 'B');
 
-export const emptyPrep = (): Prep => ({ fact: '', feel: '', need: '', pattern: '', appreciate: '' });
+export const emptyPrep = (): Prep => ({ fact: '', feel: '', need: '', request: '', fear: '', pattern: '', appreciate: '' });
 export const emptyPrivate = (): PrivateState => ({
   safetyResult: null,
   prep: emptyPrep(),
@@ -81,10 +97,12 @@ export const emptyPrivate = (): PrivateState => ({
 
 function conversationReset(): Pick<
   SharedState,
-  'topic' | 'prepDone' | 'shared' | 'ready' | 'phase' | 'thanked' | 'turnIndex' | 'step' | 'paraphrase' |
-  'validation' | 'tries' | 'patternOk' | 'agreements' | 'agreed' | 'timeout' | 'debriefDone'
+  'problems' | 'problemDone' | 'topic' | 'prepDone' | 'shared' | 'ready' | 'phase' | 'thanked' | 'turnIndex' |
+  'step' | 'paraphrase' | 'validation' | 'tries' | 'repair' | 'patternOk' | 'agreements' | 'agreed' | 'timeout' | 'debriefDone'
 > {
   return {
+    problems: pair(''),
+    problemDone: pair(false),
     topic: { text: '', by: null, accepted: false },
     prepDone: pair(false),
     shared: { A: { pattern: '', appreciate: '' }, B: { pattern: '', appreciate: '' } },
@@ -96,6 +114,7 @@ function conversationReset(): Pick<
     paraphrase: '',
     validation: '',
     tries: 0,
+    repair: null,
     patternOk: pair(false),
     agreements: pair(''),
     agreed: pair(false),
@@ -120,17 +139,42 @@ export function isFlagged(answers: Record<string, SafetyAnswer | undefined>): bo
   return SAFETY_QUESTIONS.some((q) => answers[q.id] === 'skip' || answers[q.id] === q.flagOn);
 }
 
-/** Gottman-style softened start-up: "I feel X about Y. I need Z." */
-export function softStartup(p: Pick<Prep, 'fact' | 'feel' | 'need'>): string {
-  const feel = p.feel.trim().replace(/^i feel\s*/i, '');
-  const fact = p.fact.trim().replace(/^about\s*/i, '');
-  const need = p.need.trim().replace(/^i need\s*/i, '');
-  const first = [feel && `I feel ${feel}`, fact && `${feel ? 'about' : 'About'} ${fact}`].filter(Boolean).join(' ');
-  return [first, need && `I need ${need}`]
-    .filter(Boolean)
-    .map((s) => (s as string).replace(/[.\s]+$/, '') + '.')
-    .join(' ');
+const clean = (v: string | undefined, prefix: RegExp) => (v ?? '').trim().replace(prefix, '').replace(/[.?!\s]+$/, '');
+
+/**
+ * A gentle opener in four parts: what happened, how I feel, what matters to
+ * me, and a specific request. Combines the "soft start-up" from Gottman's
+ * research with Rosenberg's observation / feeling / need / request.
+ */
+export function softStartup(p: Partial<Pick<Prep, 'fact' | 'feel' | 'need' | 'request'>>): string {
+  const fact = clean(p.fact, /^(when|about)\s+/i);
+  const feel = clean(p.feel, /^i feel\s+/i);
+  const need = clean(p.need, /^(because\s+)?i need\s+/i);
+  const request = clean(p.request, /^(would you be willing to|could you|can you|please)\s+/i);
+  const parts: string[] = [];
+  if (fact && feel) parts.push(`When ${fact}, I feel ${feel}.`);
+  else if (feel) parts.push(`I feel ${feel}.`);
+  else if (fact) parts.push(`When ${fact}, I notice it affects me.`);
+  if (need) parts.push(`What matters to me is ${need}.`);
+  if (request) parts.push(`Would you be willing to ${request}?`);
+  return parts.join(' ');
 }
+
+/** Words that tend to turn a complaint into criticism (Gottman's research). */
+const HARSH = /\b(always|never|you're so|you are so|you're such|lazy|selfish|useless|pathetic|whatever)\b/i;
+export function harshWords(text: string): string | null {
+  const m = text.match(HARSH);
+  return m ? m[0] : null;
+}
+
+/** Short phrases either partner can tap to de-escalate (Gottman's "repair attempts"). */
+export const REPAIRS = [
+  'Let me try that again.',
+  'I\u2019m feeling defensive. Can you say that more gently?',
+  'I see your point.',
+  'We\u2019re on the same team.',
+  'Can we slow down a little?',
+];
 
 const inSession = (s: SharedState) => s.phase !== null && s.phase !== 'done';
 
@@ -151,8 +195,17 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
   if (s.timeout && !['backFromTimeout', 'skipTimer'].includes(a.type)) return s;
 
   switch (a.type) {
+    case 'submitProblem':
+      if (s.topic.text || !a.text.trim()) return s;
+      n.problems[me] = a.text.trim().slice(0, 300);
+      n.problemDone[me] = true;
+      return n;
+    case 'editProblem':
+      if (s.topic.text) return s;
+      n.problemDone[me] = false;
+      return n;
     case 'pickTopic':
-      if (s.topic.accepted || !a.text.trim()) return s;
+      if (!both(s.problemDone) || s.topic.accepted || !a.text.trim()) return s;
       n.topic = { text: a.text.trim().slice(0, 120), by: me, accepted: false };
       return n;
     case 'acceptTopic':
@@ -200,12 +253,17 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
       n.paraphrase = '';
       n.validation = '';
       return n;
+    case 'repair':
+      if (!inSession(s) || !REPAIRS.includes(a.text)) return s;
+      n.repair = { by: me, text: a.text, at: now };
+      return n;
     case 'confirmYes':
       if (s.phase !== 'floor' || s.step !== 'confirm' || me !== speaker) return s;
       n.paraphrase = '';
       n.validation = '';
       n.tries = 0;
       n.step = 'speak';
+      n.repair = null;
       if (s.turnIndex === 0) n.turnIndex = 1;
       else n.phase = 'pattern';
       return n;
@@ -247,7 +305,7 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
 
 export type Screen =
   | 'welcome' | 'join' | 'invite' | 'safety' | 'support' | 'locked' | 'waitPartner'
-  | 'topic' | 'waitTopic' | 'acceptTopic' | 'prep' | 'waitPrep' | 'ready'
+  | 'problem' | 'waitProblem' | 'topic' | 'waitTopic' | 'acceptTopic' | 'prep' | 'waitPrep' | 'ready'
   | 'timeout' | 'appreciate' | 'floor' | 'pattern' | 'agree' | 'debrief' | 'summary';
 
 /** Which screen a phone shows. `shared` is null until the person has joined a couple. */
@@ -265,7 +323,11 @@ export function screenFor(
   if (priv.safetyResult === 'flag') return 'support';
   if (shared.jointLocked) return 'locked';
   if (!shared.joined || !shared.checkinDone[them]) return 'waitPartner';
-  if (!shared.topic.text) return 'topic';
+  if (!shared.topic.text) {
+    if (!shared.problemDone[me]) return 'problem';
+    if (!shared.problemDone[them]) return 'waitProblem';
+    return 'topic';
+  }
   if (!shared.topic.accepted) return shared.topic.by === me ? 'waitTopic' : 'acceptTopic';
   if (!shared.prepDone[me]) return 'prep';
   if (!shared.phase) return shared.prepDone[them] ? 'ready' : 'waitPrep';

@@ -113,16 +113,20 @@ export class DemoBackend implements Backend, DemoControls {
   fillSample() {
     const sample: Pair<PrivateState['prep']> = {
       A: {
-        fact: 'the dishes being left in the sink overnight',
+        fact: 'the dishes are left in the sink overnight',
         feel: 'tired and a bit taken for granted',
-        need: 'us to clear up together after dinner',
+        need: 'feeling like we\u2019re a team at home',
+        request: 'clear up with me straight after dinner on weeknights',
+        fear: 'that I\u2019m the only one who cares about our home',
         pattern: 'go quiet, then do it all myself and stew',
         appreciate: 'how you always make me laugh after a long day',
       },
       B: {
-        fact: 'getting reminders about the dishes as soon as I sit down',
-        feel: 'nagged and like I can never relax',
-        need: 'a bit of downtime before chores, and to plan them together',
+        fact: 'I get reminders about the dishes as soon as I sit down',
+        feel: 'nagged and on edge',
+        need: 'some downtime after work, and to plan chores together',
+        request: 'give me 30 minutes after dinner before we tidy up',
+        fear: 'that nothing I do is ever enough',
         pattern: 'get defensive and say I\u2019ll do it later',
         appreciate: 'how much you care about our home feeling calm',
       },

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   type Action, type Role, type SharedState,
-  emptyPrivate, initialShared, isFlagged, reduce, screenFor, softStartup,
+  REPAIRS, emptyPrivate, harshWords, initialShared, isFlagged, reduce, screenFor, softStartup,
 } from './logic';
 
 function openCouple(): SharedState {
@@ -13,6 +13,11 @@ function openCouple(): SharedState {
   s.checkinDone = { A: true, B: true };
   return s;
 }
+
+const problems: [Role, Action][] = [
+  ['A', { type: 'submitProblem', text: 'Dishes pile up overnight' }],
+  ['B', { type: 'submitProblem', text: 'I get reminders the moment I sit down' }],
+];
 
 function run(s: SharedState, steps: [Role, Action][]): SharedState {
   return steps.reduce((acc, [r, a]) => reduce(acc, r, a, 1_000), s);
@@ -26,12 +31,19 @@ test('flags any concerning answer, and "prefer not to say"', () => {
   assert.equal(isFlagged({ ...safe, control: 'skip' }), true);
 });
 
-test('builds a softened start-up', () => {
+test('builds a gentle opener: observation, feeling, need, request', () => {
   assert.equal(
-    softStartup({ fact: 'the dishes left overnight', feel: 'tired', need: 'us to clear up together' }),
-    'I feel tired about the dishes left overnight. I need us to clear up together.',
+    softStartup({ fact: 'the dishes are left overnight', feel: 'tired', need: 'feeling like a team', request: 'clear up with me after dinner' }),
+    'When the dishes are left overnight, I feel tired. What matters to me is feeling like a team. Would you be willing to clear up with me after dinner?',
   );
-  assert.equal(softStartup({ fact: '', feel: '', need: '' }), '');
+  assert.equal(softStartup({ feel: 'I feel hurt.', request: 'Could you text me if you\u2019re late?' }),
+    'I feel hurt. Would you be willing to text me if you\u2019re late?');
+  assert.equal(softStartup({}), '');
+});
+
+test('spots words that turn a complaint into criticism', () => {
+  assert.equal(harshWords('You never help with the dishes'), 'never');
+  assert.equal(harshWords('The dishes were left overnight'), null);
 });
 
 test('nothing joint happens until both check-ins are done and the couple is not locked', () => {
@@ -44,6 +56,8 @@ test('nothing joint happens until both check-ins are done and the couple is not 
 
 test('full conversation runs from topic to done', () => {
   const s = run(openCouple(), [
+    ['A', { type: 'pickTopic', text: 'Dishes' }], // ignored until both have named the problem
+    ...problems,
     ['A', { type: 'pickTopic', text: 'Dishes' }],
     ['A', { type: 'acceptTopic' }], // proposer can't accept own topic
     ['B', { type: 'acceptTopic' }],
@@ -54,6 +68,8 @@ test('full conversation runs from topic to done', () => {
     ['A', { type: 'thank' }],
     ['B', { type: 'thank' }],
     ['B', { type: 'spoke' }], // not the speaker: ignored
+    ['B', { type: 'repair', text: REPAIRS[0] }],
+    ['B', { type: 'repair', text: 'made-up phrase' }], // only the listed phrases
     ['A', { type: 'spoke' }],
     ['A', { type: 'submitParaphrase', paraphrase: 'x', validation: '' }], // speaker can't paraphrase
     ['B', { type: 'submitParaphrase', paraphrase: 'You feel tired', validation: '' }],
@@ -73,10 +89,13 @@ test('full conversation runs from topic to done', () => {
   assert.equal(s.phase, 'done');
   assert.deepEqual(s.agreements, { A: 'Say it early', B: 'Dishes by 8pm' });
   assert.equal(s.shared.B.pattern, 'get defensive');
+  assert.deepEqual(s.problems, { A: 'Dishes pile up overnight', B: 'I get reminders the moment I sit down' });
+  assert.equal(s.repair, null, 'repair clears when the turn moves on');
 });
 
 test('timeout pauses everything until both partners come back', () => {
   let s = run(openCouple(), [
+    ...problems,
     ['A', { type: 'pickTopic', text: 'Dishes' }],
     ['B', { type: 'acceptTopic' }],
     ['A', { type: 'prepDone', pattern: '', appreciate: '' }],
@@ -102,16 +121,20 @@ test('screens: flagged partner sees support, the other sees a neutral lock', () 
   assert.equal(screenFor(s, flagged, 'B', ui), 'support');
   assert.equal(screenFor(s, clear, 'A', ui), 'locked');
   assert.equal(screenFor(null, emptyPrivate(), null, ui), 'welcome');
+  const open = openCouple();
+  assert.equal(screenFor(open, clear, 'A', ui), 'problem');
+  assert.equal(screenFor(reduce(open, 'A', { type: 'submitProblem', text: 'x' }), clear, 'A', ui), 'waitProblem');
 });
 
 test('shared state never carries private prep fields', () => {
   const s = run(openCouple(), [
+    ...problems,
     ['A', { type: 'pickTopic', text: 'Dishes' }],
     ['B', { type: 'acceptTopic' }],
     ['A', { type: 'prepDone', pattern: 'p', appreciate: 'a' }],
   ]);
   const json = JSON.stringify(s);
-  for (const key of ['"fact"', '"feel"', '"need"', '"safety"', '"heard"']) {
+  for (const key of ['"fact"', '"feel"', '"need"', '"request"', '"fear"', '"safety"', '"heard"']) {
     assert.ok(!json.includes(key), `shared state leaked ${key}`);
   }
 });

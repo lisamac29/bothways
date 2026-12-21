@@ -2,6 +2,22 @@
 
 The guided two-phone conversation, built with Expo (React Native) so one codebase runs on iPhone and Android.
 
+## The conversation, and the research behind each step
+
+| Step | What happens | Inspired by |
+|---|---|---|
+| Link phones | One partner starts, then shares an invite link or a 6-letter code. | n/a |
+| Private check-in | Safety screen. Any concern routes that partner to support, and joint steps lock. | Standard practice of screening each partner separately |
+| What's the problem? | Each partner writes the problem as they see it, with a nudge away from words like "always" and "never". Then both views are shown side by side and they pick one to start with. | John and Julie Gottman: complaint versus criticism |
+| Private prep | What happened, how I felt, what matters to me, one specific request. These become a gentle opener. There's an optional private "worry underneath". | The Gottmans (gentle start-up), Marshall Rosenberg (observation, feeling, need, request), Sue Johnson (the softer worry) |
+| Appreciation | Each reads out one thing they value in the other. | Christensen and Jacobson (acceptance), the Gottmans (fondness and admiration) |
+| Speaker and listener | One holds the floor, and the other says back what they heard. Either can tap a repair phrase ("Can we slow down a little?"), which shows on both phones. | Markman, Stanley and colleagues (speaker-listener); the Gottmans (repair attempts) |
+| Name the pattern | Both "what I tend to do" answers shown as one loop. | Christensen and Jacobson (stepping back together) |
+| Pause | A 20 to 60 minute break with a countdown. | The Gottmans (flooding) |
+| Debrief | Private ratings, then reminders and a coach offer. | Research on coached online couples programs |
+
+Wording is Bothways' own. The app names researchers only in a neutral credit line ("Inspired by published research from…") with a no-affiliation statement. It uses no program names or trademarks, and makes no claim of endorsement or of the original studies' results.
+
 ## Run it
 
 ```sh

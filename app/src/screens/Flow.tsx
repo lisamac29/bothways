@@ -3,11 +3,11 @@ import * as ExpoLinking from 'expo-linking';
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { backend, useSnapshot } from '../backend';
 import {
-  BIG_TOPICS_NOTE, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
+  BIG_TOPICS_NOTE, CREDITS, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
 } from '../flow/content';
 import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
-  other, screenFor, softStartup, speakerOf,
+  REPAIRS, harshWords, other, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
@@ -61,6 +61,8 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
       support: () => <Support c={ctx} onExit={exit} />,
       locked: () => <Locked c={ctx} />,
       waitPartner: () => <WaitPartner c={ctx} />,
+      problem: () => <Problem c={ctx} />,
+      waitProblem: () => <WaitProblem c={ctx} />,
       topic: () => <Topic c={ctx} />,
       waitTopic: () => <WaitTopic c={ctx} />,
       acceptTopic: () => <AcceptTopic c={ctx} />,
@@ -107,6 +109,7 @@ function Welcome({ onJoin }: { onJoin: () => void }) {
       <Button kind="secondary" label="I have a code from my partner" onPress={onJoin} />
       {err ? <Text style={st.error}>{err}</Text> : null}
       <Why k="link" />
+      <Small style={{ marginTop: 24 }}>{CREDITS}</Small>
     </>
   );
 }
@@ -250,16 +253,63 @@ function WaitPartner({ c }: { c: Ctx }) {
 
 // ---------- topic and prep ----------
 
-function Topic({ c }: { c: Ctx }) {
-  const [custom, setCustom] = useState('');
+function HarshHint({ text }: { text: string }) {
+  const word = harshWords(text);
+  if (!word) return null;
+  return (
+    <Banner tone="hint">
+      Words like {'\u201c'}{word}{'\u201d'} can land as an attack. Try describing one specific time and how it affected you.
+    </Banner>
+  );
+}
+
+function Problem({ c }: { c: Ctx }) {
+  const [text, setText] = useState(c.sh.problems[c.role]);
   return (
     <>
-      <Header title="Choose a topic" step="Step 3 of 6" who={c.me} />
-      <P>Start small. Pick something everyday that you{'\u2019'}d both like to feel better about.</P>
-      <Row>{TOPICS.map((t) => <Chip key={t} label={t} onPress={() => c.act({ type: 'pickTopic', text: t })} />)}</Row>
+      <Header title={'What\u2019s the problem?'} step="Step 3 of 6" who={c.me} />
+      <P>In a sentence or two, what{'\u2019'}s the problem for you right now?</P>
+      <Bullets items={[
+        'Describe what happens and how it affects you.',
+        `Leave out what\u2019s wrong with ${c.them} as a person.`,
+        'Pick one problem, not a list.',
+      ]} />
+      <Field multiline label="The problem, as I see it" value={text} onChange={setText} placeholder={'e.g. After dinner the dishes sit until morning, and I end up doing them tired.'} />
+      <HarshHint text={text} />
+      <Banner>{c.them} will see what you write here, and you{'\u2019'}ll see theirs.</Banner>
+      <Button label={`Share with ${c.them}`} disabled={!text.trim()} onPress={() => c.act({ type: 'submitProblem', text })} />
+      <Banner tone="caution">{BIG_TOPICS_NOTE}</Banner>
+      <Why k="problem" />
+    </>
+  );
+}
+
+function WaitProblem({ c }: { c: Ctx }) {
+  return (
+    <>
+      <Header title={'What\u2019s the problem?'} step="Step 3 of 6" who={c.me} />
+      <Card label="You wrote"><P>{c.sh.problems[c.role]}</P></Card>
+      <Waiting text={`Waiting for ${c.them} to describe the problem as they see it.`} />
+      <Button kind="secondary" label="Edit mine" onPress={() => c.act({ type: 'editProblem' })} />
+    </>
+  );
+}
+
+function Topic({ c }: { c: Ctx }) {
+  const [custom, setCustom] = useState('');
+  const o = other(c.role);
+  return (
+    <>
+      <Header title="How you each see it" step="Step 3 of 6" who={c.me} />
+      <Card label="You wrote"><P>{c.sh.problems[c.role]}</P></Card>
+      <Card tone="warm" label={`${c.them} wrote`}><P>{c.sh.problems[o]}</P></Card>
+      <P>Often these are the same problem from two sides. Choose one to talk about first.</P>
+      <Button label="Start with mine" onPress={() => c.act({ type: 'pickTopic', text: c.sh.problems[c.role] })} />
+      <Button kind="secondary" label={`Start with ${c.them}\u2019s`} onPress={() => c.act({ type: 'pickTopic', text: c.sh.problems[o] })} />
+      <Text style={{ fontWeight: '700', marginTop: 18 }}>Or pick something smaller to practise on</Text>
+      <Row style={{ marginTop: 8 }}>{TOPICS.map((t) => <Chip key={t} label={t} onPress={() => c.act({ type: 'pickTopic', text: t })} />)}</Row>
       <Field label="Or write your own" value={custom} onChange={setCustom} placeholder="e.g. Planning holidays" />
       <Button kind="secondary" label="Suggest this topic" disabled={!custom.trim()} onPress={() => c.act({ type: 'pickTopic', text: custom })} />
-      <Banner tone="caution">{BIG_TOPICS_NOTE}</Banner>
       <Why k="topic" />
     </>
   );
@@ -307,13 +357,18 @@ function PrepForm({ c }: { c: Ctx }) {
       <Header title="Get ready privately" step="Step 4 of 6" who={c.me} />
       <Banner>This is just for you. You{'\u2019'}ll choose what to say out loud.</Banner>
       <Text style={[st.pill, { alignSelf: 'flex-start', fontSize: 13 }]}>{c.sh.topic.text}</Text>
-      <Field multiline label={'What happens? (just the facts, no \u201calways\u201d or \u201cnever\u201d)'} value={p.fact} onChange={set('fact')} placeholder="e.g. the dishes sitting overnight" />
-      <Field label="How do you feel when it happens?" value={p.feel} onChange={set('feel')} placeholder="e.g. tired and taken for granted" />
-      <Field multiline label="What would you like instead? (a positive need)" value={p.need} onChange={set('need')} placeholder="e.g. us to clear up together after dinner" />
+      <Field multiline label={'What happened? (describe it the way a camera would)'} value={p.fact} onChange={set('fact')} placeholder="e.g. the dishes were left in the sink overnight" />
+      <HarshHint text={p.fact} />
+      <Field label="How did you feel?" value={p.feel} onChange={set('feel')} placeholder="e.g. tired and taken for granted" />
+      <Field multiline label="What matters to you underneath?" value={p.need} onChange={set('need')} placeholder={'e.g. feeling like we\u2019re a team at home'} />
+      <Field multiline label={'What\u2019s one specific thing you\u2019d like to ask for?'} value={p.request} onChange={set('request')} placeholder="e.g. clear up with me straight after dinner" />
       <View style={st.preview}>
         <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brand }}>Your gentle opener</Text>
         <P>{opener || 'Fill in the boxes above to build it.'}</P>
       </View>
+      <Field multiline label={'Underneath, is there a worry? (optional, private)'} value={p.fear} onChange={set('fear')} placeholder={'e.g. that I don\u2019t matter as much as your work'} />
+      <Small>Only you see this. You can choose to say it out loud if it feels safe.</Small>
+      <Why k="fear" />
       <Field multiline label="When this comes up, what do you tend to do?" value={p.pattern} onChange={set('pattern')} placeholder="e.g. go quiet and do it myself" />
       <Small>Your partner will see this answer when you name your pattern together.</Small>
       <Field multiline label={`One thing you appreciate about ${c.them}`} value={p.appreciate} onChange={set('appreciate')} placeholder="e.g. how you make me laugh after a long day" />
@@ -383,6 +438,11 @@ function Floor({ c }: { c: Ctx }) {
       <>
         <P>Say your opener out loud, in your own words. Keep it short. Talk about you, not them.</P>
         <Card label="Your opener"><P>{softStartup(c.priv.prep) || '(no opener written)'}</P></Card>
+        {c.priv.prep.fear ? (
+          <Card tone="warm" label="If it feels safe, you could also share the worry underneath">
+            <P>{c.priv.prep.fear}</P>
+          </Card>
+        ) : null}
         {sh.tries > 0 ? <Banner tone="hint">Try saying the part they missed a different way.</Banner> : null}
         <Button label={'I\u2019ve said it'} onPress={() => c.act({ type: 'spoke' })} />
       </>
@@ -428,8 +488,35 @@ function Floor({ c }: { c: Ctx }) {
         <Text style={[st.floorText, amSpeaker && { color: '#fff' }]}>{amSpeaker ? 'You have the floor' : `${spName} has the floor`}</Text>
       </View>
       {body}
+      <RepairBar c={c} />
       <Why k="floor" />
     </>
+  );
+}
+
+function RepairBar({ c }: { c: Ctx }) {
+  const [open, setOpen] = useState(false);
+  const r = c.sh.repair;
+  return (
+    <View style={{ marginTop: 14 }}>
+      {r ? (
+        <Card tone="warm" label={r.by === c.role ? 'You said' : `${c.sh.names[r.by]} says`}>
+          <P style={{ fontWeight: '600' }}>{'\u201c'}{r.text}{'\u201d'}</P>
+        </Card>
+      ) : null}
+      <Button kind="link" label={open ? 'Hide repair phrases' : 'Getting heated? Use a repair phrase'} onPress={() => setOpen(!open)} />
+      {open ? (
+        <>
+          <Row>
+            {REPAIRS.map((t) => (
+              <Chip key={t} label={t} onPress={() => { c.act({ type: 'repair', text: t }); setOpen(false); }} />
+            ))}
+          </Row>
+          <Small style={{ marginTop: 6 }}>Say it out loud too. It shows on both phones.</Small>
+          <Why k="repair" />
+        </>
+      ) : null}
+    </View>
   );
 }
 
