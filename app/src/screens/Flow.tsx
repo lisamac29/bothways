@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as ExpoLinking from 'expo-linking';
+import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { backend, useSnapshot } from '../backend';
 import {
   BIG_TOPICS_NOTE, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
@@ -25,9 +26,9 @@ type Ctx = {
 const run = (p: Promise<unknown>, onError?: (e: Error) => void) =>
   p.catch((e: Error) => (onError ? onError(e) : console.warn(e)));
 
-export function Flow() {
+export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const snap = useSnapshot();
-  const [joining, setJoining] = useState(false);
+  const [joining, setJoining] = useState(!!inviteCode);
   const [inviteSeen, setInviteSeen] = useState(false);
   const [quickExit, setQuickExit] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -40,7 +41,7 @@ export function Flow() {
 
   if (!snap.shared || !snap.role) {
     body = name === 'join'
-      ? <Join onBack={() => setJoining(false)} />
+      ? <Join initialCode={inviteCode} onBack={() => setJoining(false)} />
       : <Welcome onJoin={() => setJoining(true)} />;
   } else {
     const sh = snap.shared;
@@ -110,14 +111,14 @@ function Welcome({ onJoin }: { onJoin: () => void }) {
   );
 }
 
-function Join({ onBack }: { onBack: () => void }) {
+function Join({ onBack, initialCode }: { onBack: () => void; initialCode?: string }) {
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode ?? '');
   const [err, setErr] = useState('');
   return (
     <>
       <Header title="Join your partner" step="Step 1 of 6" />
-      <P>Enter the 6-letter code from your partner{'\u2019'}s phone.</P>
+      <P>{initialCode ? 'Your partner invited you. Add your name to link your phones.' : 'Enter the 6-letter code from your partner\u2019s phone.'}</P>
       <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Alex" />
       <Field label="Code" value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="ABC234" autoCapitalize="characters" />
       {err ? <Text style={st.error}>{err}</Text> : null}
@@ -127,12 +128,22 @@ function Join({ onBack }: { onBack: () => void }) {
   );
 }
 
+function inviteMessage(c: Ctx) {
+  const link = ExpoLinking.createURL('join', { queryParams: { code: c.sh.code } });
+  return `${c.me} has invited you to Bothways, an app for guided conversations as a couple. Open this link on your phone: ${link} (or enter code ${c.sh.code} in the app).`;
+}
+
 function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
+  const [err, setErr] = useState('');
   return (
     <>
       <Header title="Invite your partner" step="Step 1 of 6" who={c.me} />
-      <P>Ask your partner to download Bothways and enter this code:</P>
+      <P>Send your partner an invite, or ask them to download Bothways and enter this code:</P>
       <Text style={st.code} selectable>{c.sh.code}</Text>
+      {!c.sh.joined ? (
+        <Button kind="secondary" label="Share invite" onPress={() => run(Share.share({ message: inviteMessage(c) }), () => setErr('Sharing isn\u2019t available here. Tell your partner the code instead.'))} />
+      ) : null}
+      {err ? <Small>{err}</Small> : null}
       {c.sh.joined
         ? <P style={st.ok}>{c.them} has joined.</P>
         : <Small>You can start your private check-in while you wait.</Small>}
@@ -232,6 +243,7 @@ function WaitPartner({ c }: { c: Ctx }) {
       <Waiting text={!c.sh.joined
         ? `Waiting for your partner to join with code ${c.sh.code}.`
         : `Waiting for ${c.them} to finish their private check-in.`} />
+      {!c.sh.joined ? <Button kind="secondary" label="Share invite" onPress={() => run(Share.share({ message: inviteMessage(c) }))} /> : null}
     </>
   );
 }

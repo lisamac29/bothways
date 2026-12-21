@@ -18,7 +18,7 @@ Scan the QR code with **Expo Go** on a phone. With no `.env` file the app runs i
 2. Turn on **Authentication > Sign In / Providers > Anonymous sign-ins** (prototype only; swap for email or phone sign-in before launch).
 3. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push` with the Supabase CLI).
 4. Copy `.env.example` to `.env` and fill in the project URL and anon key.
-5. Restart `npx expo start`. Each partner opens the app on their own phone; one starts a couple and the other joins with the 6-letter code. Screens update live on both phones.
+5. Restart `npx expo start`. Each partner opens the app on their own phone. One starts a couple and taps **Share invite** to text a link (`bothways://join?code=ABC234`), or reads out the 6-letter code. The other opens the link or enters the code. Screens update live on both phones.
 
 ## How privacy works
 
