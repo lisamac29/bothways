@@ -152,7 +152,7 @@ end $$;
 
 -- Must match SAFETY_QUESTIONS in src/flow/content.ts.
 create or replace function public.checkin_is_flagged(p_answers jsonb) returns boolean
-language sql immutable as $$
+language sql immutable set search_path = '' as $$
   select
     coalesce(p_answers->>'hurt', 'skip') in ('yes', 'skip')
     or coalesce(p_answers->>'afraid', 'skip') in ('yes', 'skip')
@@ -250,6 +250,8 @@ begin
 end $$;
 
 revoke execute on all functions in schema public from public, anon;
+-- Supabase grants new functions to `authenticated` by default: take back the internal helpers.
+revoke execute on function public.refresh_checkin_state(uuid), public.checkin_is_flagged(jsonb) from authenticated;
 grant execute on function public.create_couple(text, jsonb), public.join_couple(text, text),
   public.submit_checkin(jsonb), public.retake_checkin(), public.update_state(integer, jsonb),
   public.leave_couple(), public.my_couple_id(), public.my_role() to authenticated;

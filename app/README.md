@@ -43,13 +43,13 @@ Scan the QR code with **Expo Go** on a phone. With no `.env` file the app runs i
 
 The bundle ID is `io.bothways.app` in `app.json`. Change it before the first iOS build if you want it to match a domain you own.
 
-## Two real phones (Supabase)
+## Live database (Supabase)
 
-1. Create a Supabase project in the **Sydney (ap-southeast-2)** region, so data stays in Australia.
-2. Turn on **Authentication > Sign In / Providers > Anonymous sign-ins** (prototype only; swap for email or phone sign-in before launch).
-3. Run `supabase/migrations/0001_init.sql` in the SQL editor (or `supabase db push` with the Supabase CLI).
-4. Copy `.env.example` to `.env` and fill in the project URL and anon key.
-5. Restart `npx expo start`. Each partner opens the app on their own phone. One starts a couple and taps **Share invite** to text a link (`bothways://join?code=ABC234`), or reads out the 6-letter code. The other opens the link or enters the code. Screens update live on both phones.
+The app connects to the live **bothways** Supabase project in Sydney (`src/backend/config.ts`) by default. Run `npm run start:demo` for the one-phone demo with no database.
+
+The database is loaded from `supabase/migrations/0001_init.sql`. **Anonymous sign-ins must be on** (Authentication > Sign In / Providers > Allow anonymous sign-ins) or the app can't create couples. Swap anonymous sign-in for email or phone sign-in before launch.
+
+Each partner opens the app on their own phone. One starts a couple and taps **Share invite** to text a link (`bothways://join?code=ABC234`), or reads out the 6-letter code. The other opens the link or enters the code. Screens update live on both phones.
 
 ## How privacy works
 
