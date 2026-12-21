@@ -1,0 +1,141 @@
+/* Demo backend: both partners on one phone, state kept in memory.
+ * Used when no Supabase project is configured, so the app runs in Expo Go
+ * straight away. A switch at the top of the screen flips between partners.
+ */
+import { SAFETY_QUESTIONS, type SafetyAnswer } from '../flow/content';
+import {
+  type Action, type Pair, type PrivateState, type Role, type SharedState,
+  emptyPrivate, initialShared, isFlagged, makeCode, reduce,
+} from '../flow/logic';
+import type { Backend, DemoControls, Snapshot } from './types';
+
+export class DemoBackend implements Backend, DemoControls {
+  readonly kind = 'demo' as const;
+  viewing: Role = 'A';
+  private shared: SharedState | null = null;
+  private members: Pair<boolean> = { A: false, B: false };
+  private priv: Pair<PrivateState> = { A: emptyPrivate(), B: emptyPrivate() };
+  private flagged: Pair<boolean> = { A: false, B: false };
+  private listeners = new Set<() => void>();
+  private snap: Snapshot = this.build();
+
+  private build(): Snapshot {
+    const role = this.members[this.viewing] ? this.viewing : null;
+    return { loaded: true, role, shared: role ? this.shared : null, priv: this.priv[this.viewing] };
+  }
+  private emit() {
+    this.snap = this.build();
+    this.listeners.forEach((l) => l());
+  }
+
+  getSnapshot = () => this.snap;
+  subscribe = (l: () => void) => {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  };
+
+  viewAs(role: Role) {
+    this.viewing = role;
+    this.emit();
+  }
+
+  async createCouple(name: string) {
+    if (this.shared) throw new Error('This demo already has a couple. Switch to the other partner to join.');
+    this.shared = initialShared(makeCode(), name.trim() || 'Sam');
+    this.members.A = true;
+    this.viewing = 'A';
+    this.emit();
+  }
+
+  async joinCouple(code: string, name: string) {
+    const s = this.shared;
+    if (!s || code.trim().toUpperCase() !== s.code) throw new Error('That code doesn\u2019t match. Check your partner\u2019s screen.');
+    if (this.members.B) throw new Error('This couple already has two partners.');
+    this.members.B = true;
+    this.shared = { ...s, joined: true, names: { ...s.names, B: name.trim() || 'Alex' } };
+    this.viewing = 'B';
+    this.emit();
+  }
+
+  // Mirrors submit_checkin() on the server: the flag decision and the
+  // couple-wide lock are set here, never by the screens.
+  async submitCheckin(answers: Record<string, SafetyAnswer>) {
+    const r = this.viewing;
+    if (!this.shared) return;
+    this.flagged[r] = isFlagged(answers);
+    this.priv[r] = { ...this.priv[r], safetyResult: this.flagged[r] ? 'flag' : 'clear' };
+    this.shared = {
+      ...this.shared,
+      checkinDone: { ...this.shared.checkinDone, [r]: true },
+      jointLocked: this.flagged.A || this.flagged.B,
+    };
+    this.emit();
+  }
+
+  async retakeCheckin() {
+    const r = this.viewing;
+    if (!this.shared) return;
+    this.flagged[r] = false;
+    this.priv[r] = { ...this.priv[r], safetyResult: null };
+    this.shared = {
+      ...this.shared,
+      checkinDone: { ...this.shared.checkinDone, [r]: false },
+      jointLocked: this.flagged.A || this.flagged.B,
+    };
+    this.emit();
+  }
+
+  async dispatch(action: Action) {
+    if (!this.shared || !this.members[this.viewing]) return;
+    const next = reduce(this.shared, this.viewing, action);
+    if (next !== this.shared) {
+      this.shared = next;
+      this.emit();
+    }
+  }
+
+  async savePrivate(patch: Partial<Pick<PrivateState, 'prep' | 'debrief'>>) {
+    const r = this.viewing;
+    this.priv[r] = { ...this.priv[r], ...patch };
+    this.emit();
+  }
+
+  async reset() {
+    this.shared = null;
+    this.members = { A: false, B: false };
+    this.priv = { A: emptyPrivate(), B: emptyPrivate() };
+    this.flagged = { A: false, B: false };
+    this.viewing = 'A';
+    this.emit();
+  }
+
+  /** Pre-fill text for a quick walkthrough. Never touches safety answers' outcome rules. */
+  fillSample() {
+    const sample: Pair<PrivateState['prep']> = {
+      A: {
+        fact: 'the dishes being left in the sink overnight',
+        feel: 'tired and a bit taken for granted',
+        need: 'us to clear up together after dinner',
+        pattern: 'go quiet, then do it all myself and stew',
+        appreciate: 'how you always make me laugh after a long day',
+      },
+      B: {
+        fact: 'getting reminders about the dishes as soon as I sit down',
+        feel: 'nagged and like I can never relax',
+        need: 'a bit of downtime before chores, and to plan them together',
+        pattern: 'get defensive and say I\u2019ll do it later',
+        appreciate: 'how much you care about our home feeling calm',
+      },
+    };
+    (['A', 'B'] as Role[]).forEach((r) => {
+      const p = this.priv[r].prep;
+      if (!p.fact && !p.feel && !p.need) this.priv[r] = { ...this.priv[r], prep: sample[r] };
+    });
+    this.emit();
+  }
+}
+
+/** Answers that pass the screen, for the demo's "fill sample" button. */
+export const SAMPLE_SAFE_ANSWERS: Record<string, SafetyAnswer> = Object.fromEntries(
+  SAFETY_QUESTIONS.map((q) => [q.id, q.flagOn === 'yes' ? 'no' : 'yes']),
+);

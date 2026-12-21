@@ -2,6 +2,10 @@
 
 An app that guides two partners through a hard conversation, each on their own phone.
 
+## Phone app
+
+`app/` is the Expo (React Native) phone app: two linked phones, private safety check, guided speaker/listener talk, timeouts and debrief, with a Supabase backend (Sydney region) and a one-phone demo mode. See [app/README.md](app/README.md).
+
 ## Clickable prototype
 
 `prototype/` is a no-build HTML/JS prototype that shows both phones side by side.

@@ -1,0 +1,610 @@
+import { useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { backend, useSnapshot } from '../backend';
+import {
+  BIG_TOPICS_NOTE, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
+} from '../flow/content';
+import {
+  type Action, type Prep, type PrivateState, type Role, type SharedState,
+  other, screenFor, softStartup, speakerOf,
+} from '../flow/logic';
+import {
+  B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
+} from '../ui/kit';
+
+type Ctx = {
+  role: Role;
+  sh: SharedState;
+  priv: PrivateState;
+  me: string;
+  them: string;
+  act: (a: Action) => void;
+  pause?: () => void;
+};
+
+const run = (p: Promise<unknown>, onError?: (e: Error) => void) =>
+  p.catch((e: Error) => (onError ? onError(e) : console.warn(e)));
+
+export function Flow() {
+  const snap = useSnapshot();
+  const [joining, setJoining] = useState(false);
+  const [inviteSeen, setInviteSeen] = useState(false);
+  const [quickExit, setQuickExit] = useState(false);
+  const [pauseOpen, setPauseOpen] = useState(false);
+
+  if (!snap.loaded) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
+  if (quickExit) return <Decoy onBack={() => setQuickExit(false)} />;
+
+  const name = screenFor(snap.shared, snap.priv, snap.role, { inviteSeen, joining });
+  let body: React.ReactNode;
+
+  if (!snap.shared || !snap.role) {
+    body = name === 'join'
+      ? <Join onBack={() => setJoining(false)} />
+      : <Welcome onJoin={() => setJoining(true)} />;
+  } else {
+    const sh = snap.shared;
+    const role = snap.role;
+    const inSession = !!sh.phase && sh.phase !== 'done' && !sh.timeout;
+    const ctx: Ctx = {
+      role, sh, priv: snap.priv,
+      me: sh.names[role] || `Partner ${role}`,
+      them: sh.names[other(role)] || 'your partner',
+      act: (a) => run(backend.dispatch(a)),
+      pause: inSession ? () => setPauseOpen(true) : undefined,
+    };
+    const exit = () => setQuickExit(true);
+    const screens: Record<string, () => React.ReactNode> = {
+      invite: () => <Invite c={ctx} onNext={() => setInviteSeen(true)} />,
+      safety: () => <Safety c={ctx} onExit={exit} />,
+      support: () => <Support c={ctx} onExit={exit} />,
+      locked: () => <Locked c={ctx} />,
+      waitPartner: () => <WaitPartner c={ctx} />,
+      topic: () => <Topic c={ctx} />,
+      waitTopic: () => <WaitTopic c={ctx} />,
+      acceptTopic: () => <AcceptTopic c={ctx} />,
+      prep: () => <PrepScreen c={ctx} />,
+      waitPrep: () => <WaitPrep c={ctx} />,
+      ready: () => <Ready c={ctx} />,
+      timeout: () => <Timeout c={ctx} />,
+      appreciate: () => <Appreciate c={ctx} />,
+      floor: () => <Floor c={ctx} />,
+      pattern: () => <Pattern c={ctx} />,
+      agree: () => <Agree c={ctx} />,
+      debrief: () => <DebriefScreen c={ctx} />,
+      summary: () => <Summary c={ctx} />,
+    };
+    body = screens[name]();
+  }
+
+  return (
+    <>
+      <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+        {body}
+      </ScrollView>
+      <PauseSheet
+        open={pauseOpen && !!snap.shared?.phase && !snap.shared?.timeout}
+        onClose={() => setPauseOpen(false)}
+        onPick={(m) => { setPauseOpen(false); run(backend.dispatch({ type: 'startTimeout', minutes: m })); }}
+      />
+    </>
+  );
+}
+
+// ---------- before linking ----------
+
+function Welcome({ onJoin }: { onJoin: () => void }) {
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  return (
+    <>
+      <Header title="Bothways" />
+      <Text style={st.hero}>Talk it through, both ways.</Text>
+      <P style={{ color: colors.muted }}>A guided conversation for two people, each on their own phone.</P>
+      <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Sam" />
+      <Button label="Start a new couple" onPress={() => run(backend.createCouple(name), (e) => setErr(e.message))} />
+      <Button kind="secondary" label="I have a code from my partner" onPress={onJoin} />
+      {err ? <Text style={st.error}>{err}</Text> : null}
+      <Why k="link" />
+    </>
+  );
+}
+
+function Join({ onBack }: { onBack: () => void }) {
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  return (
+    <>
+      <Header title="Join your partner" step="Step 1 of 6" />
+      <P>Enter the 6-letter code from your partner{'\u2019'}s phone.</P>
+      <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Alex" />
+      <Field label="Code" value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="ABC234" autoCapitalize="characters" />
+      {err ? <Text style={st.error}>{err}</Text> : null}
+      <Button label="Link our phones" onPress={() => run(backend.joinCouple(code, name), (e) => setErr(e.message))} />
+      <Button kind="secondary" label="Back" onPress={onBack} />
+    </>
+  );
+}
+
+function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
+  return (
+    <>
+      <Header title="Invite your partner" step="Step 1 of 6" who={c.me} />
+      <P>Ask your partner to download Bothways and enter this code:</P>
+      <Text style={st.code} selectable>{c.sh.code}</Text>
+      {c.sh.joined
+        ? <P style={st.ok}>{c.them} has joined.</P>
+        : <Small>You can start your private check-in while you wait.</Small>}
+      <Button label="Continue to private check-in" onPress={onNext} />
+      <Why k="link" />
+    </>
+  );
+}
+
+// ---------- safety ----------
+
+function QuickExit({ onExit }: { onExit: () => void }) {
+  return <Button kind="danger" label="Quick exit" onPress={onExit} />;
+}
+
+function Safety({ c, onExit }: { c: Ctx; onExit: () => void }) {
+  const [answers, setAnswers] = useState<Record<string, SafetyAnswer>>({});
+  const [busy, setBusy] = useState(false);
+  const done = SAFETY_QUESTIONS.every((q) => answers[q.id]);
+  const opts: [SafetyAnswer, string][] = [['yes', 'Yes'], ['no', 'No'], ['skip', 'Prefer not to say']];
+  return (
+    <>
+      <QuickExit onExit={onExit} />
+      <Header title="Private check-in" step="Step 2 of 6" who={c.me} />
+      <Banner>Only you will see these answers. Your partner is never told what you said.</Banner>
+      {SAFETY_QUESTIONS.map((q, i) => (
+        <View key={q.id} style={st.q}>
+          <Text style={kit.small}>{i + 1}. {q.text}</Text>
+          <Row style={{ marginTop: 8 }}>
+            {opts.map(([v, label]) => (
+              <Chip key={v} label={label} selected={answers[q.id] === v} onPress={() => setAnswers({ ...answers, [q.id]: v })} />
+            ))}
+          </Row>
+        </View>
+      ))}
+      <Button
+        label="Finish check-in"
+        disabled={!done || busy}
+        onPress={() => { setBusy(true); run(backend.submitCheckin(answers).finally(() => setBusy(false))); }}
+      />
+      <Why k="safety" />
+    </>
+  );
+}
+
+function Support({ c, onExit }: { c: Ctx; onExit: () => void }) {
+  return (
+    <>
+      <QuickExit onExit={onExit} />
+      <Header title="Support for you" who={c.me} />
+      <P>Thank you for answering honestly. Based on what you shared, a guided conversation through an app isn{'\u2019'}t the right tool right now. You deserve support from a real person.</P>
+      {RESOURCES.map((r) => (
+        <View key={r.name} style={st.resource}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: colors.ink }}>{r.name}</Text>
+            <Small>{r.detail}</Small>
+          </View>
+          <Pressable style={st.call} accessibilityRole="link" onPress={() => Linking.openURL(`tel:${r.phone.replace(/\s/g, '')}`)}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{r.phone}</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Banner>Your partner will not see your answers. Their phone will only say that joint conversations aren{'\u2019'}t available.</Banner>
+      <Button kind="secondary" label="I answered something by mistake" onPress={() => run(backend.retakeCheckin())} />
+      <Why k="safety" />
+    </>
+  );
+}
+
+function Locked({ c }: { c: Ctx }) {
+  return (
+    <>
+      <Header title="Joint conversations paused" who={c.me} />
+      <P>Guided conversations aren{'\u2019'}t available for your couple right now.</P>
+      <P>You can still use the solo skills in the app, or talk with a counsellor. Support lines are listed in Settings.</P>
+    </>
+  );
+}
+
+function Decoy({ onBack }: { onBack: () => void }) {
+  return (
+    <View style={[st.screen, { alignItems: 'center', paddingTop: 100, paddingHorizontal: 24 }]}>
+      <Text style={{ fontSize: 20, fontWeight: '600' }}>Weather</Text>
+      <Text style={{ fontSize: 72, fontWeight: '300' }}>22{'\u00b0'}</Text>
+      <P>Partly cloudy</P>
+      <Small style={{ textAlign: 'center' }}>(Quick exit: a real release would close to a neutral screen and need a passcode to reopen.)</Small>
+      <Button kind="link" label="Back to Bothways" onPress={onBack} />
+    </View>
+  );
+}
+
+function WaitPartner({ c }: { c: Ctx }) {
+  return (
+    <>
+      <Header title="Almost there" step="Step 2 of 6" who={c.me} />
+      <P style={st.ok}>Your check-in is done.</P>
+      <Waiting text={!c.sh.joined
+        ? `Waiting for your partner to join with code ${c.sh.code}.`
+        : `Waiting for ${c.them} to finish their private check-in.`} />
+    </>
+  );
+}
+
+// ---------- topic and prep ----------
+
+function Topic({ c }: { c: Ctx }) {
+  const [custom, setCustom] = useState('');
+  return (
+    <>
+      <Header title="Choose a topic" step="Step 3 of 6" who={c.me} />
+      <P>Start small. Pick something everyday that you{'\u2019'}d both like to feel better about.</P>
+      <Row>{TOPICS.map((t) => <Chip key={t} label={t} onPress={() => c.act({ type: 'pickTopic', text: t })} />)}</Row>
+      <Field label="Or write your own" value={custom} onChange={setCustom} placeholder="e.g. Planning holidays" />
+      <Button kind="secondary" label="Suggest this topic" disabled={!custom.trim()} onPress={() => c.act({ type: 'pickTopic', text: custom })} />
+      <Banner tone="caution">{BIG_TOPICS_NOTE}</Banner>
+      <Why k="topic" />
+    </>
+  );
+}
+
+function WaitTopic({ c }: { c: Ctx }) {
+  return (
+    <>
+      <Header title="Topic suggested" step="Step 3 of 6" who={c.me} />
+      <Text style={st.pill}>{c.sh.topic.text}</Text>
+      <Waiting text={`Waiting for ${c.them} to agree to this topic.`} />
+      <Button kind="secondary" label="Change topic" onPress={() => c.act({ type: 'withdrawTopic' })} />
+    </>
+  );
+}
+
+function AcceptTopic({ c }: { c: Ctx }) {
+  return (
+    <>
+      <Header title="Topic suggested" step="Step 3 of 6" who={c.me} />
+      <P>{c.them} would like to talk about:</P>
+      <Text style={st.pill}>{c.sh.topic.text}</Text>
+      <Button label={'OK, let\u2019s talk about this'} onPress={() => c.act({ type: 'acceptTopic' })} />
+      <Button kind="secondary" label="Suggest something else" onPress={() => c.act({ type: 'withdrawTopic' })} />
+      <Why k="topic" />
+    </>
+  );
+}
+
+function PrepScreen({ c }: { c: Ctx }) {
+  // Re-seed the draft if saved prep changes underneath (e.g. demo sample fill).
+  return <PrepForm key={JSON.stringify(c.priv.prep)} c={c} />;
+}
+
+function PrepForm({ c }: { c: Ctx }) {
+  const [p, setP] = useState<Prep>(c.priv.prep);
+  const set = (k: keyof Prep) => (v: string) => setP({ ...p, [k]: v });
+  const opener = softStartup(p);
+  const finish = async () => {
+    await backend.savePrivate({ prep: p });
+    await backend.dispatch({ type: 'prepDone', pattern: p.pattern, appreciate: p.appreciate });
+  };
+  return (
+    <>
+      <Header title="Get ready privately" step="Step 4 of 6" who={c.me} />
+      <Banner>This is just for you. You{'\u2019'}ll choose what to say out loud.</Banner>
+      <Text style={[st.pill, { alignSelf: 'flex-start', fontSize: 13 }]}>{c.sh.topic.text}</Text>
+      <Field multiline label={'What happens? (just the facts, no \u201calways\u201d or \u201cnever\u201d)'} value={p.fact} onChange={set('fact')} placeholder="e.g. the dishes sitting overnight" />
+      <Field label="How do you feel when it happens?" value={p.feel} onChange={set('feel')} placeholder="e.g. tired and taken for granted" />
+      <Field multiline label="What would you like instead? (a positive need)" value={p.need} onChange={set('need')} placeholder="e.g. us to clear up together after dinner" />
+      <View style={st.preview}>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brand }}>Your gentle opener</Text>
+        <P>{opener || 'Fill in the boxes above to build it.'}</P>
+      </View>
+      <Field multiline label="When this comes up, what do you tend to do?" value={p.pattern} onChange={set('pattern')} placeholder="e.g. go quiet and do it myself" />
+      <Small>Your partner will see this answer when you name your pattern together.</Small>
+      <Field multiline label={`One thing you appreciate about ${c.them}`} value={p.appreciate} onChange={set('appreciate')} placeholder="e.g. how you make me laugh after a long day" />
+      <Small>Your partner will see this one too.</Small>
+      <Button label={'I\u2019m prepared'} onPress={() => run(finish())} />
+      <Why k="prep" />
+    </>
+  );
+}
+
+function WaitPrep({ c }: { c: Ctx }) {
+  return (
+    <>
+      <Header title={'You\u2019re prepared'} step="Step 4 of 6" who={c.me} />
+      <Waiting text={`${c.them} is still preparing privately.`} />
+      <Button kind="secondary" label="Edit my prep" onPress={() => c.act({ type: 'editPrep' })} />
+    </>
+  );
+}
+
+function Ready({ c }: { c: Ctx }) {
+  const mine = c.sh.ready[c.role];
+  return (
+    <>
+      <Header title="Ready to talk?" step="Step 5 of 6" who={c.me} />
+      <P>Sit together, phones in hand. The app will guide you one turn at a time.</P>
+      <Bullets items={['One person holds the floor at a time.', 'The listener says back what they heard before replying.', 'Either of you can tap Pause at any time.']} />
+      {mine
+        ? <Waiting text={`Waiting for ${c.them} to tap ready.`} />
+        : <Button label={'I\u2019m ready'} onPress={() => c.act({ type: 'ready' })} />}
+      {!mine && c.sh.ready[other(c.role)] ? <P style={st.ok}>{c.them} is ready.</P> : null}
+      <Why k="ready" />
+    </>
+  );
+}
+
+// ---------- the conversation ----------
+
+function Appreciate({ c }: { c: Ctx }) {
+  const o = other(c.role);
+  return (
+    <>
+      <Header title="Start with something good" step="Step 5 of 6" who={c.me} onPause={c.pause} />
+      <P>Take turns reading these out loud.</P>
+      <Card tone="warm" label={`${c.them} appreciates about you:`}><P>{c.sh.shared[o].appreciate || '(left blank)'}</P></Card>
+      <Card label={`You wrote about ${c.them}:`}><P>{c.sh.shared[c.role].appreciate || '(left blank)'}</P></Card>
+      {c.sh.thanked[c.role]
+        ? <Waiting text={`Waiting for ${c.them}.`} />
+        : <Button label={'We\u2019ve shared these'} onPress={() => c.act({ type: 'thank' })} />}
+      <Why k="appreciate" />
+    </>
+  );
+}
+
+function Floor({ c }: { c: Ctx }) {
+  const sh = c.sh;
+  const sp = speakerOf(sh);
+  const amSpeaker = c.role === sp;
+  const spName = sh.names[sp];
+  const liName = sh.names[other(sp)];
+  const [para, setPara] = useState('');
+  const [valid, setValid] = useState('');
+
+  let body: React.ReactNode = null;
+  if (sh.step === 'speak') {
+    body = amSpeaker ? (
+      <>
+        <P>Say your opener out loud, in your own words. Keep it short. Talk about you, not them.</P>
+        <Card label="Your opener"><P>{softStartup(c.priv.prep) || '(no opener written)'}</P></Card>
+        {sh.tries > 0 ? <Banner tone="hint">Try saying the part they missed a different way.</Banner> : null}
+        <Button label={'I\u2019ve said it'} onPress={() => c.act({ type: 'spoke' })} />
+      </>
+    ) : (
+      <>
+        <P><B>Just listen.</B> Don{'\u2019'}t defend, explain or fix yet. You{'\u2019'}ll get your turn.</P>
+        <P>Try to catch what {spName} feels and what they need.</P>
+        <Waiting text={`${spName} is speaking\u2026`} />
+      </>
+    );
+  } else if (sh.step === 'paraphrase') {
+    body = amSpeaker ? (
+      <Waiting text={`${liName} is putting what they heard into words.`} />
+    ) : (
+      <>
+        <P>Say back what you heard, then type the gist so {spName} can check it.</P>
+        <Field multiline label={'What I heard you say is\u2026'} value={para} onChange={setPara} placeholder="e.g. you feel tired when the dishes are left, and you'd like us to clear up together" />
+        <Field multiline label={'It makes sense that you feel that way because\u2026 (optional)'} value={valid} onChange={setValid} placeholder={'e.g. you\u2019ve been working late all week'} />
+        <Button label={`Check with ${spName}`} disabled={!para.trim()} onPress={() => { c.act({ type: 'submitParaphrase', paraphrase: para, validation: valid }); setPara(''); setValid(''); }} />
+      </>
+    );
+  } else {
+    body = amSpeaker ? (
+      <>
+        <P>{liName} heard:</P>
+        <Card>
+          <P>{sh.paraphrase}</P>
+          {sh.validation ? <Small>It makes sense because {sh.validation.replace(/^because\s*/i, '')}</Small> : null}
+        </Card>
+        <P>Is that what you meant?</P>
+        <Button label={'Yes, that\u2019s it'} onPress={() => c.act({ type: 'confirmYes' })} />
+        <Button kind="secondary" label="Not quite, let me clarify" onPress={() => c.act({ type: 'confirmNo' })} />
+      </>
+    ) : (
+      <Waiting text={`Checking with ${spName}\u2026`} />
+    );
+  }
+
+  return (
+    <>
+      <Header title="Speaker and listener" step={`Turn ${sh.turnIndex + 1} of 2`} who={c.me} onPause={c.pause} />
+      <View style={[st.floor, amSpeaker && { backgroundColor: colors.brand }]}>
+        <Text style={[st.floorText, amSpeaker && { color: '#fff' }]}>{amSpeaker ? 'You have the floor' : `${spName} has the floor`}</Text>
+      </View>
+      {body}
+      <Why k="floor" />
+    </>
+  );
+}
+
+function Pattern({ c }: { c: Ctx }) {
+  const { names, shared } = c.sh;
+  return (
+    <>
+      <Header title="Name the pattern, together" step="Step 5 of 6" who={c.me} onPause={c.pause} />
+      <P>Most arguments are a loop you both get caught in. Here is yours, in your own words:</P>
+      <Card label={`When it comes up, ${names.A} tends to`}><P style={{ fontWeight: '600' }}>{shared.A.pattern || '(left blank)'}</P></Card>
+      <Text style={{ textAlign: 'center', fontSize: 22, color: colors.accent }}>{'\u21c4'}</Text>
+      <Card label={`and ${names.B} tends to`}><P style={{ fontWeight: '600' }}>{shared.B.pattern || '(left blank)'}</P></Card>
+      <P>Neither of you is the problem. The loop is. Give it a name you can both use, like {'\u201c'}the dishes spiral{'\u201d'}.</P>
+      {c.sh.patternOk[c.role]
+        ? <Waiting text={`Waiting for ${c.them}.`} />
+        : <Button label={'That\u2019s us'} onPress={() => c.act({ type: 'patternOk' })} />}
+      <Why k="pattern" />
+    </>
+  );
+}
+
+function Agree({ c }: { c: Ctx }) {
+  const [text, setText] = useState('');
+  const done = c.sh.agreed[c.role];
+  return (
+    <>
+      <Header title="One small step" step="Step 5 of 6" who={c.me} onPause={c.pause} />
+      <P>What{'\u2019'}s one small thing <B>you</B> will try this week?</P>
+      {done ? (
+        <>
+          <Card><P>{c.sh.agreements[c.role]}</P></Card>
+          <Waiting text={`Waiting for ${c.them}.`} />
+        </>
+      ) : (
+        <>
+          <Field multiline label={'I will\u2026'} value={text} onChange={setText} placeholder="e.g. wash up straight after dinner on weeknights" />
+          <Button label="Add my step" disabled={!text.trim()} onPress={() => c.act({ type: 'agree', text })} />
+        </>
+      )}
+      <Why k="agree" />
+    </>
+  );
+}
+
+function useNow(ms = 1000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+function Timeout({ c }: { c: Ctx }) {
+  const t = c.sh.timeout!;
+  const now = useNow();
+  const left = Math.max(0, Math.round((t.until - now) / 1000));
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  const back = new Date(t.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return (
+    <>
+      <Header title="Taking a break" who={c.me} />
+      <View style={st.timeoutBox}>
+        <P style={{ textAlign: 'center' }}>{t.by === c.role ? 'You' : c.sh.names[t.by]} called a break. That{'\u2019'}s a good call, not a failure.</P>
+        <Text style={st.countdown}>{clock}</Text>
+        <Small style={{ textAlign: 'center', color: colors.ink }}>Back together at {back}</Small>
+      </View>
+      <Bullets items={['Go to separate spaces.', 'Do something calming: a walk, slow breathing, music.', 'Avoid replaying the argument in your head.']} />
+      {t.back[c.role]
+        ? <Waiting text={`Waiting for ${c.them} to be ready.`} />
+        : <Button kind={left > 0 ? 'secondary' : 'primary'} label={'I\u2019m calm and ready to come back'} onPress={() => c.act({ type: 'backFromTimeout' })} />}
+      {backend.kind === 'demo'
+        ? <Button kind="link" label="Skip the timer (demo only)" onPress={() => c.act({ type: 'skipTimer' })} />
+        : null}
+      <Why k="timeout" />
+    </>
+  );
+}
+
+function PauseSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (m: number) => void }) {
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={st.sheetBg} onPress={onClose}>
+        <Pressable style={st.sheet} onPress={() => {}}>
+          <Text style={{ fontSize: 17, fontWeight: '700' }}>Take a break?</Text>
+          <P>Pick when you{'\u2019'}ll come back. Both phones will pause.</P>
+          {TIMEOUT_CHOICES.map((m) => <Button key={m} kind="secondary" label={`${m} minutes`} onPress={() => onPick(m)} />)}
+          <Button kind="link" label="Keep going" onPress={onClose} />
+          <Small>{WHY.timeout}</Small>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// ---------- after ----------
+
+function DebriefScreen({ c }: { c: Ctx }) {
+  const [d, setD] = useState(c.priv.debrief);
+  const finish = async () => {
+    await backend.savePrivate({ debrief: d });
+    await backend.dispatch({ type: 'debriefDone' });
+  };
+  const scale = (key: 'feel' | 'heard', label: string) => (
+    <View style={st.q}>
+      <Text style={kit.small}>{label}</Text>
+      <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${label} ${n}`} accessibilityState={{ selected: d[key] === n }}
+            onPress={() => setD({ ...d, [key]: n })} style={[st.scale, d[key] === n && st.scaleOn]}>
+            <Text style={{ fontWeight: '700', color: d[key] === n ? '#fff' : colors.ink }}>{n}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+        <Small>Not at all</Small><Small>Very</Small>
+      </View>
+    </View>
+  );
+  return (
+    <>
+      <Header title="Private debrief" step="Step 6 of 6" who={c.me} />
+      <Banner>Only you see your ratings.</Banner>
+      {scale('feel', 'How okay do you feel after that conversation?')}
+      {scale('heard', 'How heard did you feel?')}
+      <Field multiline label="Anything you want to remember? (private)" value={d.note} onChange={(v) => setD({ ...d, note: v })} />
+      <Button label="Finish" disabled={!d.feel || !d.heard} onPress={() => run(finish())} />
+      <Why k="debrief" />
+    </>
+  );
+}
+
+function Summary({ c }: { c: Ctx }) {
+  const d = c.priv.debrief;
+  const hard = d.feel <= 2 || d.heard <= 2;
+  const inThree = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+  const nudges = [
+    { icon: '\u23f0', title: `Check-in on ${inThree}`, text: 'A 5-minute look at how your small steps are going.' },
+    { icon: '\u2600\ufe0f', title: 'Daily goodwill', text: `Each evening: tell ${c.them} one thing you noticed and appreciated.` },
+    hard
+      ? { icon: '\ud83e\udd1d', title: 'That one was hard. Talk to a coach?', text: 'A coach can help you both pick this up again safely.' }
+      : { icon: '\ud83e\udd1d', title: 'Book a 15-minute coach call', text: 'A short call with a coach can help you keep going between conversations.' },
+  ];
+  const { names, agreements } = c.sh;
+  return (
+    <>
+      <Header title="Nice work, both of you" who={c.me} />
+      <P>You talked about <B>{c.sh.topic.text}</B> and each heard the other out.</P>
+      <Card label="Your small steps this week">
+        <P><B>{names.A}:</B> {agreements.A}</P>
+        <P><B>{names.B}:</B> {agreements.B}</P>
+      </Card>
+      <Text style={{ fontWeight: '700', fontSize: 16, marginTop: 12, marginBottom: 6 }}>Coming up</Text>
+      {nudges.map((n) => (
+        <View key={n.title} style={st.nudge}>
+          <Text style={{ fontSize: 22 }}>{n.icon}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700' }}>{n.title}</Text>
+            <Small>{n.text}</Small>
+          </View>
+        </View>
+      ))}
+      {!c.sh.debriefDone[other(c.role)] ? <Small>{c.them} is still doing their debrief.</Small> : null}
+      <Button kind="secondary" label="Start another conversation" onPress={() => c.act({ type: 'newTalk' })} />
+    </>
+  );
+}
+
+const st = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 20, paddingBottom: 48 },
+  hero: { fontSize: 28, fontWeight: '800', color: colors.brand, marginTop: 24 },
+  error: { color: colors.danger, marginTop: 8 },
+  ok: { color: colors.brand, fontWeight: '600' },
+  code: { fontSize: 34, letterSpacing: 8, fontWeight: '800', textAlign: 'center', backgroundColor: '#fff', borderWidth: 2, borderStyle: 'dashed', borderColor: colors.brand, borderRadius: 14, padding: 18, marginVertical: 14, color: colors.ink },
+  q: { paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line },
+  resource: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, marginVertical: 4 },
+  call: { backgroundColor: colors.brand, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
+  pill: { borderWidth: 1, borderColor: colors.brand, color: colors.brand, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontWeight: '700', marginVertical: 10, backgroundColor: '#fff', overflow: 'hidden' },
+  preview: { backgroundColor: '#fff', borderLeftWidth: 4, borderColor: colors.brand, borderRadius: 8, padding: 12, marginVertical: 10 },
+  floor: { padding: 12, borderRadius: 12, backgroundColor: '#eee', alignItems: 'center', marginBottom: 8 },
+  floorText: { fontWeight: '700', fontSize: 16, color: colors.ink },
+  timeoutBox: { backgroundColor: colors.warm, borderRadius: 14, padding: 16, marginVertical: 10 },
+  countdown: { fontSize: 48, fontWeight: '800', color: colors.accent, textAlign: 'center', marginVertical: 6 },
+  sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 32 },
+  scale: { flex: 1, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: '#fff' },
+  scaleOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  nudge: { flexDirection: 'row', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, marginBottom: 8 },
+});
