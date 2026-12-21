@@ -7,7 +7,7 @@ import {
 } from '../flow/content';
 import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
-  REPAIRS, harshWords, other, screenFor, softStartup, speakerOf,
+  REPAIRS, harshWords, other, rephrase, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
@@ -253,13 +253,48 @@ function WaitPartner({ c }: { c: Ctx }) {
 
 // ---------- topic and prep ----------
 
-function HarshHint({ text }: { text: string }) {
+function HarshHint({ text, onRephrase }: { text: string; onRephrase?: (v: string) => void }) {
   const word = harshWords(text);
   if (!word) return null;
+  const softer = rephrase(text);
   return (
-    <Banner tone="hint">
-      Words like {'\u201c'}{word}{'\u201d'} can land as an attack. Try describing one specific time and how it affected you.
-    </Banner>
+    <View style={st.rephrase}>
+      <Text style={kit.small}>
+        Words like {'\u201c'}{word}{'\u201d'} can land as an attack. Try describing one specific time and how it affected you.
+      </Text>
+      {onRephrase && softer !== text ? (
+        <>
+          <Text style={[kit.small, { marginTop: 8, fontWeight: '600' }]}>A gentler way to say it:</Text>
+          <Text style={[kit.small, { marginTop: 2 }]}>{softer}</Text>
+          <Button kind="secondary" label="Use this wording" onPress={() => onRephrase(softer)} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** Keeps the talk on the chosen topic, with a place to park anything else. */
+function TopicBar({ c }: { c: Ctx }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const parked = c.sh.parked;
+  return (
+    <View style={st.topicBar}>
+      <Text style={kit.small}><B>Talking about:</B> {c.sh.topic.text}</Text>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)}>
+        <Text style={kit.link}>
+          {open ? 'Close' : 'Something else came up? Park it for later'}{parked.length && !open ? ` (${parked.length} parked)` : ''}
+        </Text>
+      </Pressable>
+      {open ? (
+        <>
+          <Field label="Topic to park" value={text} onChange={setText} placeholder="e.g. who books the holidays" />
+          <Button kind="secondary" label="Park it" disabled={!text.trim()} onPress={() => { c.act({ type: 'park', text }); setText(''); setOpen(false); }} />
+          {parked.length ? <Small style={{ marginTop: 6 }}>Parked: {parked.join(' \u00b7 ')}</Small> : null}
+          <Why k="park" />
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -275,7 +310,7 @@ function Problem({ c }: { c: Ctx }) {
         'Pick one problem, not a list.',
       ]} />
       <Field multiline label="The problem, as I see it" value={text} onChange={setText} placeholder={'e.g. After dinner the dishes sit until morning, and I end up doing them tired.'} />
-      <HarshHint text={text} />
+      <HarshHint text={text} onRephrase={setText} />
       <Banner>{c.them} will see what you write here, and you{'\u2019'}ll see theirs.</Banner>
       <Button label={`Share with ${c.them}`} disabled={!text.trim()} onPress={() => c.act({ type: 'submitProblem', text })} />
       <Banner tone="caution">{BIG_TOPICS_NOTE}</Banner>
@@ -358,7 +393,7 @@ function PrepForm({ c }: { c: Ctx }) {
       <Banner>This is just for you. You{'\u2019'}ll choose what to say out loud.</Banner>
       <Text style={[st.pill, { alignSelf: 'flex-start', fontSize: 13 }]}>{c.sh.topic.text}</Text>
       <Field multiline label={'What happened? (describe it the way a camera would)'} value={p.fact} onChange={set('fact')} placeholder="e.g. the dishes were left in the sink overnight" />
-      <HarshHint text={p.fact} />
+      <HarshHint text={p.fact} onRephrase={set('fact')} />
       <Field label="How did you feel?" value={p.feel} onChange={set('feel')} placeholder="e.g. tired and taken for granted" />
       <Field multiline label="What matters to you underneath?" value={p.need} onChange={set('need')} placeholder={'e.g. feeling like we\u2019re a team at home'} />
       <Field multiline label={'What\u2019s one specific thing you\u2019d like to ask for?'} value={p.request} onChange={set('request')} placeholder="e.g. clear up with me straight after dinner" />
@@ -412,6 +447,7 @@ function Appreciate({ c }: { c: Ctx }) {
   return (
     <>
       <Header title="Start with something good" step="Step 5 of 6" who={c.me} onPause={c.pause} />
+      <TopicBar c={c} />
       <P>Take turns reading these out loud.</P>
       <Card tone="warm" label={`${c.them} appreciates about you:`}><P>{c.sh.shared[o].appreciate || '(left blank)'}</P></Card>
       <Card label={`You wrote about ${c.them}:`}><P>{c.sh.shared[c.role].appreciate || '(left blank)'}</P></Card>
@@ -436,7 +472,7 @@ function Floor({ c }: { c: Ctx }) {
   if (sh.step === 'speak') {
     body = amSpeaker ? (
       <>
-        <P>Say your opener out loud, in your own words. Keep it short. Talk about you, not them.</P>
+        <P>Say your opener out loud, in your own words. Keep it short, talk about you rather than them, and stick to this one topic.</P>
         <Card label="Your opener"><P>{softStartup(c.priv.prep) || '(no opener written)'}</P></Card>
         {c.priv.prep.fear ? (
           <Card tone="warm" label="If it feels safe, you could also share the worry underneath">
@@ -464,6 +500,21 @@ function Floor({ c }: { c: Ctx }) {
         <Button label={`Check with ${spName}`} disabled={!para.trim()} onPress={() => { c.act({ type: 'submitParaphrase', paraphrase: para, validation: valid }); setPara(''); setValid(''); }} />
       </>
     );
+  } else if (sh.step === 'consider') {
+    body = amSpeaker ? (
+      <Waiting text={`${liName} is taking a moment to consider what you said.`} />
+    ) : (
+      <>
+        <P><B>Before you reply, consider {spName}{'\u2019'}s side.</B> You don{'\u2019'}t have to agree to understand.</P>
+        <Bullets items={[
+          `What might ${spName} be feeling right now?`,
+          'Which part of what they said makes sense to you, even if you see it differently?',
+          'Is there a worry underneath what they said?',
+        ]} />
+        <Button label={sh.turnIndex === 0 ? 'I\u2019ve considered it. My turn to speak' : 'I\u2019ve considered it'} onPress={() => c.act({ type: 'considered' })} />
+        <Why k="consider" />
+      </>
+    );
   } else {
     body = amSpeaker ? (
       <>
@@ -484,6 +535,7 @@ function Floor({ c }: { c: Ctx }) {
   return (
     <>
       <Header title="Speaker and listener" step={`Turn ${sh.turnIndex + 1} of 2`} who={c.me} onPause={c.pause} />
+      <TopicBar c={c} />
       <View style={[st.floor, amSpeaker && { backgroundColor: colors.brand }]}>
         <Text style={[st.floorText, amSpeaker && { color: '#fff' }]}>{amSpeaker ? 'You have the floor' : `${spName} has the floor`}</Text>
       </View>
@@ -525,6 +577,7 @@ function Pattern({ c }: { c: Ctx }) {
   return (
     <>
       <Header title="Name the pattern, together" step="Step 5 of 6" who={c.me} onPause={c.pause} />
+      <TopicBar c={c} />
       <P>Most arguments are a loop you both get caught in. Here is yours, in your own words:</P>
       <Card label={`When it comes up, ${names.A} tends to`}><P style={{ fontWeight: '600' }}>{shared.A.pattern || '(left blank)'}</P></Card>
       <Text style={{ textAlign: 'center', fontSize: 22, color: colors.accent }}>{'\u21c4'}</Text>
@@ -544,6 +597,7 @@ function Agree({ c }: { c: Ctx }) {
   return (
     <>
       <Header title="One small step" step="Step 5 of 6" who={c.me} onPause={c.pause} />
+      <TopicBar c={c} />
       <P>What{'\u2019'}s one small thing <B>you</B> will try this week?</P>
       {done ? (
         <>
@@ -669,6 +723,11 @@ function Summary({ c }: { c: Ctx }) {
         <P><B>{names.A}:</B> {agreements.A}</P>
         <P><B>{names.B}:</B> {agreements.B}</P>
       </Card>
+      {c.sh.parked.length ? (
+        <Card label="Parked for another conversation">
+          {c.sh.parked.map((t) => <P key={t}>{'\u2022  '}{t}</P>)}
+        </Card>
+      ) : null}
       <Text style={{ fontWeight: '700', fontSize: 16, marginTop: 12, marginBottom: 6 }}>Coming up</Text>
       {nudges.map((n) => (
         <View key={n.title} style={st.nudge}>
@@ -705,5 +764,7 @@ const st = StyleSheet.create({
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 32 },
   scale: { flex: 1, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: '#fff' },
   scaleOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  rephrase: { backgroundColor: colors.hint, borderRadius: 10, padding: 10, marginVertical: 6 },
+  topicBar: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
   nudge: { flexDirection: 'row', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, marginBottom: 8 },
 });

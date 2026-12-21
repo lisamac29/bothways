@@ -57,6 +57,8 @@ export const WHY = {
   appreciate: 'Goodwill matters as much as technique. Andrew Christensen and Neil Jacobson\'s work on acceptance, and the Gottmans\' research on fondness and admiration, both stress noticing what you value in each other.',
   floor: 'Inspired by the speaker-listener technique developed by Howard Markman, Scott Stanley and colleagues: one person holds the floor, and the listener says back what they heard before responding. The goal is understanding, not agreement.',
   repair: 'The Gottmans\' research found that couples who do well still argue, but they make and accept "repair attempts": small phrases that take the heat out of a moment.',
+  consider: 'Inspired by Andrew Christensen and Neil Jacobson\'s idea of empathic joining: before you reply, try to see the problem from your partner\'s side. Understanding them doesn\'t mean you agree.',
+  park: 'Couples researchers, including the Gottmans and Markman and Stanley, warn against "kitchen-sinking": piling extra complaints into one argument. Talking about one problem at a time keeps it solvable. Parked topics are saved for another conversation.',
   pattern: 'Inspired by Andrew Christensen and Neil Jacobson\'s idea of stepping back together: describing the loop you both fall into as a shared pattern, rather than as one person\'s fault.',
   agree: 'One small, concrete step each keeps the focus on change you can actually make this week.',
   timeout: 'When people become "flooded" (heart racing, defensive), they stop listening well. The Gottmans recommend a break of at least 20 minutes, with an agreed time to come back.',

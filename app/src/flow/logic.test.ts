@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   type Action, type Role, type SharedState,
-  REPAIRS, emptyPrivate, harshWords, initialShared, isFlagged, reduce, screenFor, softStartup,
+  REPAIRS, emptyPrivate, harshWords, rephrase, initialShared, isFlagged, reduce, screenFor, softStartup,
 } from './logic';
 
 function openCouple(): SharedState {
@@ -39,6 +39,13 @@ test('builds a gentle opener: observation, feeling, need, request', () => {
   assert.equal(softStartup({ feel: 'I feel hurt.', request: 'Could you text me if you\u2019re late?' }),
     'I feel hurt. Would you be willing to text me if you\u2019re late?');
   assert.equal(softStartup({}), '');
+});
+
+test('rephrases common harsh patterns', () => {
+  assert.equal(rephrase('You never let me relax'), 'You rarely let me relax');
+  assert.equal(rephrase('You always leave the dishes'), 'You often leave the dishes');
+  assert.equal(rephrase('You are such a selfish person'), 'I feel frustrated when it seems like you\u2019re not thinking of me');
+  assert.equal(harshWords(rephrase('You\u2019re so lazy about chores')), null);
 });
 
 test('spots words that turn a complaint into criticism', () => {
@@ -77,9 +84,14 @@ test('full conversation runs from topic to done', () => {
     ['A', { type: 'spoke' }],
     ['B', { type: 'submitParaphrase', paraphrase: 'You feel tired and unseen', validation: 'you work late' }],
     ['A', { type: 'confirmYes' }],
+    ['B', { type: 'spoke' }], // not yet: B must consider A's view first
+    ['A', { type: 'considered' }], // only the listener considers
+    ['B', { type: 'park', text: 'Who books the holidays' }],
+    ['B', { type: 'considered' }],
     ['B', { type: 'spoke' }],
     ['A', { type: 'submitParaphrase', paraphrase: 'You feel nagged', validation: '' }],
     ['B', { type: 'confirmYes' }],
+    ['A', { type: 'considered' }],
     ['A', { type: 'patternOk' }],
     ['B', { type: 'patternOk' }],
     ['A', { type: 'agree', text: 'Say it early' }],
@@ -91,6 +103,8 @@ test('full conversation runs from topic to done', () => {
   assert.equal(s.shared.B.pattern, 'get defensive');
   assert.deepEqual(s.problems, { A: 'Dishes pile up overnight', B: 'I get reminders the moment I sit down' });
   assert.equal(s.repair, null, 'repair clears when the turn moves on');
+  assert.deepEqual(s.parked, ['Who books the holidays']);
+  assert.deepEqual(reduce(s, 'A', { type: 'newTalk' }).parked, ['Who books the holidays'], 'parked topics carry over');
 });
 
 test('timeout pauses everything until both partners come back', () => {

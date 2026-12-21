@@ -11,7 +11,7 @@ import { SAFETY_QUESTIONS, type SafetyAnswer } from './content';
 export type Role = 'A' | 'B';
 export type Pair<T> = Record<Role, T>;
 export type Phase = null | 'appreciate' | 'floor' | 'pattern' | 'agree' | 'done';
-export type FloorStep = 'speak' | 'paraphrase' | 'confirm';
+export type FloorStep = 'speak' | 'paraphrase' | 'confirm' | 'consider';
 
 export type SharedState = {
   code: string;
@@ -35,6 +35,8 @@ export type SharedState = {
   paraphrase: string;
   validation: string;
   tries: number;
+  // Side issues set aside so the talk sticks to one topic.
+  parked: string[];
   // Latest repair phrase either partner tapped during the talk.
   repair: null | { by: Role; text: string; at: number };
   patternOk: Pair<boolean>;
@@ -76,6 +78,8 @@ export type Action =
   | { type: 'confirmYes' }
   | { type: 'confirmNo' }
   | { type: 'repair'; text: string }
+  | { type: 'considered' }
+  | { type: 'park'; text: string }
   | { type: 'patternOk' }
   | { type: 'agree'; text: string }
   | { type: 'startTimeout'; minutes: number }
@@ -98,7 +102,7 @@ export const emptyPrivate = (): PrivateState => ({
 function conversationReset(): Pick<
   SharedState,
   'problems' | 'problemDone' | 'topic' | 'prepDone' | 'shared' | 'ready' | 'phase' | 'thanked' | 'turnIndex' |
-  'step' | 'paraphrase' | 'validation' | 'tries' | 'repair' | 'patternOk' | 'agreements' | 'agreed' | 'timeout' | 'debriefDone'
+  'step' | 'paraphrase' | 'validation' | 'tries' | 'parked' | 'repair' | 'patternOk' | 'agreements' | 'agreed' | 'timeout' | 'debriefDone'
 > {
   return {
     problems: pair(''),
@@ -114,6 +118,7 @@ function conversationReset(): Pick<
     paraphrase: '',
     validation: '',
     tries: 0,
+    parked: [],
     repair: null,
     patternOk: pair(false),
     agreements: pair(''),
@@ -161,10 +166,28 @@ export function softStartup(p: Partial<Pick<Prep, 'fact' | 'feel' | 'need' | 're
 }
 
 /** Words that tend to turn a complaint into criticism (Gottman's research). */
-const HARSH = /\b(always|never|you're so|you are so|you're such|lazy|selfish|useless|pathetic|whatever)\b/i;
+const HARSH = /\b(always|never|you're so|you\u2019re so|you are so|you're such|you\u2019re such|you are such|lazy|selfish|useless|pathetic|whatever)\b/i;
 export function harshWords(text: string): string | null {
   const m = text.match(HARSH);
   return m ? m[0] : null;
+}
+
+/**
+ * A gentler rewording for the most common harsh patterns. Deterministic and
+ * deliberately modest: it softens absolutes and turns "you're so..." labels
+ * into a statement about the speaker. The person always reviews the result.
+ */
+export function rephrase(text: string): string {
+  let out = text;
+  out = out.replace(/\balways\b/gi, (m) => (m[0] === 'A' ? 'Often' : 'often'));
+  out = out.replace(/\bnever\b/gi, (m) => (m[0] === 'N' ? 'Rarely' : 'rarely'));
+  out = out.replace(/\b(you're|you\u2019re|you are) (so|such an?) ([\w-]+)( person| man| woman| partner)?/gi, 'I feel frustrated when it seems like you\u2019re $3');
+  const labels: Record<string, string> = {
+    lazy: 'not pulling your weight', selfish: 'not thinking of me', useless: 'not helping', pathetic: 'not trying',
+  };
+  out = out.replace(/\b(lazy|selfish|useless|pathetic)\b/gi, (m) => labels[m.toLowerCase()]);
+  out = out.replace(/\bwhatever\b/gi, 'I need a moment');
+  return out;
 }
 
 /** Short phrases either partner can tap to de-escalate (Gottman's "repair attempts"). */
@@ -262,11 +285,22 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
       n.paraphrase = '';
       n.validation = '';
       n.tries = 0;
+      n.step = 'consider';
+      return n;
+    case 'considered':
+      // The listener takes a moment with the speaker's view before replying.
+      if (s.phase !== 'floor' || s.step !== 'consider' || me === speaker) return s;
       n.step = 'speak';
       n.repair = null;
       if (s.turnIndex === 0) n.turnIndex = 1;
       else n.phase = 'pattern';
       return n;
+    case 'park': {
+      const text = a.text.trim().slice(0, 200);
+      if (!inSession(s) || !text || s.parked.length >= 10) return s;
+      n.parked.push(text);
+      return n;
+    }
     case 'patternOk':
       if (s.phase !== 'pattern') return s;
       n.patternOk[me] = true;
@@ -299,7 +333,7 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
       return n;
     case 'newTalk':
       if (s.phase !== 'done') return s;
-      return { ...n, ...conversationReset() };
+      return { ...n, ...conversationReset(), parked: s.parked }; // parked topics carry over
   }
 }
 
