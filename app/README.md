@@ -30,6 +30,19 @@ npx expo start
 
 Scan the QR code with **Expo Go** on a phone. With no `.env` file the app runs in **demo mode**: one phone plays both partners, with a switch at the top to change who is holding it, plus *Sample text* and *Reset*.
 
+## Put it on real phones
+
+**Quickest (today, free):** install **Expo Go** from the App Store or Google Play, run `npx expo start --tunnel` on your computer, and scan the QR code. Each tester needs Expo Go and the QR link.
+
+**Installable builds (EAS):** needs a free Expo account (`npx eas-cli@latest login`).
+
+| Build | Command | Needs |
+|---|---|---|
+| Android install file (.apk) | `npx eas-cli@latest build --profile preview --platform android` | Expo account only. Testers open the link and install. |
+| iPhone testers (TestFlight) | `npx eas-cli@latest build --profile production --platform ios` then `npx eas-cli@latest submit --platform ios` | An Apple Developer account (US$99 a year). EAS creates the certificates. |
+
+The bundle ID is `io.bothways.app` in `app.json`. Change it before the first iOS build if you want it to match a domain you own.
+
 ## Two real phones (Supabase)
 
 1. Create a Supabase project in the **Sydney (ap-southeast-2)** region, so data stays in Australia.
