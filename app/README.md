@@ -49,6 +49,14 @@ The app connects to the live **bothways** Supabase project in Sydney (`src/backe
 
 The database is loaded from `supabase/migrations/0001_init.sql`. **Anonymous sign-ins must be on** (Authentication > Sign In / Providers > Allow anonymous sign-ins) or the app can't create couples. Swap anonymous sign-in for email or phone sign-in before launch.
 
+### Texted-code sign-in (optional)
+
+People start anonymously, so nobody has to hand over a phone number to try it. They can then **save their account** with a mobile number (`updateUser({ phone })`, then `verifyOtp` with type `phone_change`), which keeps their couple. On a new phone, **Sign in with your phone** uses `signInWithOtp` and `verifyOtp` with type `sms`, without creating new accounts. Local numbers like `0412 345 678` are read as Australian.
+
+Setup: in Supabase, go to Authentication > Sign In / Providers > Phone. Turn it on and choose **Twilio Verify**, with the Account SID, Auth Token and Verify Service SID from Twilio. Twilio credentials live only in the Supabase dashboard, never in this repo.
+
+Shared state syncs through Supabase Realtime, with a fallback that re-reads every 3 seconds if the live connection drops.
+
 Each partner opens the app on their own phone. One starts a couple and taps **Share invite** to text a link (`bothways://join?code=ABC234`), or reads out the 6-letter code. The other opens the link or enters the code. Screens update live on both phones.
 
 ## How privacy works

@@ -9,6 +9,7 @@ import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
   REPAIRS, harshWords, other, rephrase, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
+import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
 } from '../ui/kit';
@@ -32,6 +33,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const [inviteSeen, setInviteSeen] = useState(false);
   const [quickExit, setQuickExit] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [phoneSignIn, setPhoneSignIn] = useState(false);
 
   if (!snap.loaded) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
   if (quickExit) return <Decoy onBack={() => setQuickExit(false)} />;
@@ -40,9 +42,11 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   let body: React.ReactNode;
 
   if (!snap.shared || !snap.role) {
-    body = name === 'join'
-      ? <Join initialCode={inviteCode} onBack={() => setJoining(false)} />
-      : <Welcome onJoin={() => setJoining(true)} />;
+    body = phoneSignIn
+      ? <PhoneSignIn onBack={() => setPhoneSignIn(false)} />
+      : name === 'join'
+        ? <Join initialCode={inviteCode} onBack={() => setJoining(false)} />
+        : <Welcome onJoin={() => setJoining(true)} onPhone={() => setPhoneSignIn(true)} />;
   } else {
     const sh = snap.shared;
     const role = snap.role;
@@ -96,7 +100,18 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
 
 // ---------- before linking ----------
 
-function Welcome({ onJoin }: { onJoin: () => void }) {
+function PhoneSignIn({ onBack }: { onBack: () => void }) {
+  return (
+    <>
+      <Header title="Sign in with your phone" />
+      <P>If you saved your Bothways account to your mobile number, we{'\u2019'}ll text you a code.</P>
+      <PhoneForm mode="signin" />
+      <Button kind="secondary" label="Back" onPress={onBack} />
+    </>
+  );
+}
+
+function Welcome({ onJoin, onPhone }: { onJoin: () => void; onPhone: () => void }) {
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   return (
@@ -107,6 +122,7 @@ function Welcome({ onJoin }: { onJoin: () => void }) {
       <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Sam" />
       <Button label="Start a new couple" onPress={() => run(backend.createCouple(name), (e) => setErr(e.message))} />
       <Button kind="secondary" label="I have a code from my partner" onPress={onJoin} />
+      {backend.phoneAuth ? <Button kind="link" label="Already saved your account? Sign in with your phone" onPress={onPhone} /> : null}
       {err ? <Text style={st.error}>{err}</Text> : null}
       <Why k="link" />
       <Small style={{ marginTop: 24 }}>{CREDITS}</Small>
@@ -151,6 +167,7 @@ function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
         ? <P style={st.ok}>{c.them} has joined.</P>
         : <Small>You can start your private check-in while you wait.</Small>}
       <Button label="Continue to private check-in" onPress={onNext} />
+      <SavePhoneCard />
       <Why k="link" />
     </>
   );
@@ -247,6 +264,7 @@ function WaitPartner({ c }: { c: Ctx }) {
         ? `Waiting for your partner to join with code ${c.sh.code}.`
         : `Waiting for ${c.them} to finish their private check-in.`} />
       {!c.sh.joined ? <Button kind="secondary" label="Share invite" onPress={() => run(Share.share({ message: inviteMessage(c) }))} /> : null}
+      <SavePhoneCard />
     </>
   );
 }
@@ -740,6 +758,7 @@ function Summary({ c }: { c: Ctx }) {
       ))}
       {!c.sh.debriefDone[other(c.role)] ? <Small>{c.them} is still doing their debrief.</Small> : null}
       <Button kind="secondary" label="Start another conversation" onPress={() => c.act({ type: 'newTalk' })} />
+      <SavePhoneCard />
     </>
   );
 }

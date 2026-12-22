@@ -7,10 +7,20 @@ export type Snapshot = {
   role: Role | null;
   shared: SharedState | null;
   priv: PrivateState;
+  /** Supabase only: the verified phone on this account, if any. */
+  phone: string | null;
 };
+
+/** Texted-code sign-in. Only the Supabase backend offers it. */
+export interface PhoneAuth {
+  /** 'link' adds a phone to the current (anonymous) account so the couple is kept; 'signin' signs in on a new device. */
+  sendCode(phone: string, mode: 'link' | 'signin'): Promise<void>;
+  verifyCode(phone: string, code: string, mode: 'link' | 'signin'): Promise<void>;
+}
 
 export interface Backend {
   readonly kind: 'demo' | 'supabase';
+  readonly phoneAuth?: PhoneAuth;
   getSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;
   createCouple(name: string): Promise<void>;

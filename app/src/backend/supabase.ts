@@ -7,18 +7,25 @@
  */
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { SafetyAnswer } from '../flow/content';
 import {
   type Action, type Debrief, type Prep, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, reduce,
 } from '../flow/logic';
-import type { Backend, Snapshot } from './types';
+import type { Backend, PhoneAuth, Snapshot } from './types';
 
 const FRIENDLY: Record<string, string> = {
   'code not found': 'That code doesn\u2019t match. Check your partner\u2019s screen.',
   'couple is full': 'This couple already has two partners.',
   'already in a couple': 'This phone is already linked to a couple.',
+  'Token has expired or is invalid': 'That code didn\u2019t work or has expired. Ask for a new one.',
+  'Phone provider is disabled': 'Texted codes aren\u2019t switched on yet.',
+  'Unsupported phone provider': 'Texted codes aren\u2019t switched on yet.',
+  'already been registered': 'That number is already used by another Bothways account. Sign in with it instead.',
+  'Signups not allowed for otp': 'No Bothways account uses that number yet.',
+  'For security purposes': 'Please wait a minute before asking for another code.',
 };
 
 function friendly(err: { message?: string } | null): Error {
@@ -34,8 +41,11 @@ export class SupabaseBackend implements Backend {
   private coupleId: string | null = null;
   private version = 0;
   private channel: RealtimeChannel | null = null;
+  private live = false; // realtime channel subscribed
+  private poll: ReturnType<typeof setInterval> | null = null;
+  private lastFetch = 0;
   private listeners = new Set<() => void>();
-  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate() };
+  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null };
 
   constructor(url: string, anonKey: string) {
     this.db = createClient(url, anonKey, {
@@ -64,6 +74,7 @@ export class SupabaseBackend implements Backend {
       user = res.data.user;
     }
     this.userId = user!.id;
+    this.set({ phone: user!.phone || null });
     await this.loadMembership();
     this.set({ loaded: true });
   }
@@ -80,9 +91,11 @@ export class SupabaseBackend implements Backend {
     this.listen();
   }
 
-  private async loadCouple() {
-    const { data } = await this.db.from('couples').select('state, version').eq('id', this.coupleId!).single();
-    if (data) this.applyRemote(data.state as SharedState, data.version as number, true);
+  private async loadCouple(force = true) {
+    if (!this.coupleId) return;
+    this.lastFetch = Date.now();
+    const { data } = await this.db.from('couples').select('state, version').eq('id', this.coupleId).single();
+    if (data) this.applyRemote(data.state as SharedState, data.version as number, force);
   }
 
   private applyRemote(state: SharedState, version: number, force = false) {
@@ -108,6 +121,15 @@ export class SupabaseBackend implements Backend {
 
   private listen() {
     if (this.channel || !this.coupleId) return;
+    // Safety net for dropped sockets (common on mobile): re-read every 3s while
+    // realtime is down, and every 15s regardless. Also re-read on return to the app.
+    if (!this.poll) {
+      this.poll = setInterval(() => {
+        const since = Date.now() - this.lastFetch;
+        if ((!this.live && since > 3000) || since > 15000) this.loadCouple(false).catch(() => {});
+      }, 1000);
+      AppState.addEventListener('change', (st) => { if (st === 'active') this.loadCouple(false).catch(() => {}); });
+    }
     this.channel = this.db
       .channel(`couple:${this.coupleId}`)
       .on(
@@ -118,8 +140,36 @@ export class SupabaseBackend implements Backend {
           this.applyRemote(row.state, row.version);
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        this.live = status === 'SUBSCRIBED';
+      });
   }
+
+  readonly phoneAuth: PhoneAuth = {
+    sendCode: async (phone, mode) => {
+      const { error } = mode === 'link'
+        ? await this.db.auth.updateUser({ phone })
+        : await this.db.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
+      if (error) throw friendly(error);
+    },
+    verifyCode: async (phone, code, mode) => {
+      const { data, error } = await this.db.auth.verifyOtp({ phone, token: code.trim(), type: mode === 'link' ? 'phone_change' : 'sms' });
+      if (error) throw friendly(error);
+      const user = data.user;
+      if (!user) throw new Error('Something went wrong. Please try again.');
+      if (mode === 'signin' && user.id !== this.userId) {
+        // A different account: drop this device's live channel and load that account's couple.
+        if (this.channel) await this.db.removeChannel(this.channel);
+        this.live = false;
+        this.channel = null;
+        this.coupleId = null;
+        this.version = 0;
+        this.userId = user.id;
+      }
+      this.set({ phone: user.phone || phone });
+      await this.loadMembership();
+    },
+  };
 
   async createCouple(name: string) {
     const { error } = await this.db.rpc('create_couple', { p_name: name.trim(), p_state: initialShared('', name.trim()) });
@@ -181,9 +231,13 @@ export class SupabaseBackend implements Backend {
   async reset() {
     await this.db.rpc('leave_couple');
     if (this.channel) await this.db.removeChannel(this.channel);
+    if (this.poll) clearInterval(this.poll);
+    this.poll = null;
     this.channel = null;
+    this.live = false;
     this.coupleId = null;
     this.version = 0;
     this.set({ role: null, shared: null, priv: emptyPrivate() });
   }
 }
+

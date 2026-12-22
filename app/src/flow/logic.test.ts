@@ -152,3 +152,10 @@ test('shared state never carries private prep fields', () => {
     assert.ok(!json.includes(key), `shared state leaked ${key}`);
   }
 });
+
+test('normalises Australian phone numbers', async () => {
+  const { normalisePhone } = await import('./phone');
+  assert.equal(normalisePhone('0412 345 678'), '+61412345678');
+  assert.equal(normalisePhone('+61 412 345 678'), '+61412345678');
+  assert.equal(normalisePhone('61412345678'), '+61412345678');
+});
