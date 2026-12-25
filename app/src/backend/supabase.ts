@@ -229,7 +229,8 @@ export class SupabaseBackend implements Backend {
   }
 
   async reset() {
-    await this.db.rpc('leave_couple');
+    const { error } = await this.db.rpc('leave_couple');
+    if (error) throw friendly(error);
     if (this.channel) await this.db.removeChannel(this.channel);
     if (this.poll) clearInterval(this.poll);
     this.poll = null;

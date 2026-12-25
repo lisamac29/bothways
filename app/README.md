@@ -75,6 +75,7 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 ## Tests
 
 ```sh
+node e2e/live-two-partner.js   # after `npx expo export --platform web`: two partners on the LIVE database, 45 checks
 npm test            # conversation logic (turn order, timeouts, locks, no private fields in shared state)
 npm run typecheck
 PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on a local Postgres

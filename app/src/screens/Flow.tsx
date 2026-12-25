@@ -34,9 +34,22 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const [quickExit, setQuickExit] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [phoneSignIn, setPhoneSignIn] = useState(false);
+  const [settings, setSettings] = useState(false);
 
   if (!snap.loaded) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
   if (quickExit) return <Decoy onBack={() => setQuickExit(false)} />;
+  if (settings) {
+    return (
+      <ScrollView style={st.screen} contentContainerStyle={st.content}>
+        <Settings
+          inCouple={!!snap.shared && !!snap.role}
+          partner={snap.shared && snap.role ? snap.shared.names[other(snap.role)] || 'your partner' : 'your partner'}
+          onClose={() => setSettings(false)}
+          onLeft={() => { setSettings(false); setJoining(false); setInviteSeen(false); setPhoneSignIn(false); }}
+        />
+      </ScrollView>
+    );
+  }
 
   const name = screenFor(snap.shared, snap.priv, snap.role, { inviteSeen, joining });
   let body: React.ReactNode;
@@ -88,6 +101,9 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
     <>
       <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {body}
+        <Pressable accessibilityRole="button" onPress={() => setSettings(true)} style={{ marginTop: 28, alignSelf: 'center' }}>
+          <Text style={kit.link}>Support and settings</Text>
+        </Pressable>
       </ScrollView>
       <PauseSheet
         open={pauseOpen && !!snap.shared?.phase && !snap.shared?.timeout}
@@ -215,6 +231,17 @@ function Support({ c, onExit }: { c: Ctx; onExit: () => void }) {
       <QuickExit onExit={onExit} />
       <Header title="Support for you" who={c.me} />
       <P>Thank you for answering honestly. Based on what you shared, a guided conversation through an app isn{'\u2019'}t the right tool right now. You deserve support from a real person.</P>
+      <ResourceList />
+      <Banner>Your partner will not see your answers. Their phone will only say that joint conversations aren{'\u2019'}t available.</Banner>
+      <Button kind="secondary" label="I answered something by mistake" onPress={() => run(backend.retakeCheckin())} />
+      <Why k="safety" />
+    </>
+  );
+}
+
+function ResourceList() {
+  return (
+    <>
       {RESOURCES.map((r) => (
         <View key={r.name} style={st.resource}>
           <View style={{ flex: 1 }}>
@@ -226,9 +253,42 @@ function Support({ c, onExit }: { c: Ctx; onExit: () => void }) {
           </Pressable>
         </View>
       ))}
-      <Banner>Your partner will not see your answers. Their phone will only say that joint conversations aren{'\u2019'}t available.</Banner>
-      <Button kind="secondary" label="I answered something by mistake" onPress={() => run(backend.retakeCheckin())} />
-      <Why k="safety" />
+    </>
+  );
+}
+
+function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; partner: string; onClose: () => void; onLeft: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const leave = async () => {
+    setBusy(true);
+    setErr('');
+    try { await backend.reset(); onLeft(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Header title="Support and settings" />
+      <Button kind="secondary" label="Back" onPress={onClose} />
+      <Text style={st.section}>Support lines</Text>
+      <ResourceList />
+      <SavePhoneCard />
+      {inCouple ? (
+        <>
+          <Text style={st.section}>Leave and delete my data</Text>
+          <P>This deletes your safety check-in, your private notes and your ratings, and removes you from the couple. {partner}{'\u2019'}s phone will say that joint conversations are paused, without saying why.</P>
+          {confirm ? (
+            <>
+              <Button kind="primary" label={busy ? 'Deleting\u2026' : 'Yes, leave and delete my data'} disabled={busy} onPress={leave} />
+              <Button kind="link" label="Cancel" onPress={() => setConfirm(false)} />
+            </>
+          ) : (
+            <Button kind="secondary" label="Leave this couple" onPress={() => setConfirm(true)} />
+          )}
+          {err ? <Text style={st.error}>{err}</Text> : null}
+        </>
+      ) : null}
+      <Small style={{ marginTop: 24 }}>{CREDITS}</Small>
     </>
   );
 }
@@ -238,7 +298,7 @@ function Locked({ c }: { c: Ctx }) {
     <>
       <Header title="Joint conversations paused" who={c.me} />
       <P>Guided conversations aren{'\u2019'}t available for your couple right now.</P>
-      <P>You can still use the solo skills in the app, or talk with a counsellor. Support lines are listed in Settings.</P>
+      <P>You can still use the solo skills in the app, or talk with a counsellor. Support lines are listed under Support and settings below.</P>
     </>
   );
 }
@@ -783,6 +843,7 @@ const st = StyleSheet.create({
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 32 },
   scale: { flex: 1, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: '#fff' },
   scaleOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  section: { fontWeight: '700', fontSize: 16, color: colors.ink, marginTop: 22, marginBottom: 6 },
   rephrase: { backgroundColor: colors.hint, borderRadius: 10, padding: 10, marginVertical: 6 },
   topicBar: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
   nudge: { flexDirection: 'row', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, marginBottom: 8 },
