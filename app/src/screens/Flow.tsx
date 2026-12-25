@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as ExpoLinking from 'expo-linking';
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { backend, useSnapshot } from '../backend';
+import { PassRequired, backend, useSnapshot } from '../backend';
 import {
   BIG_TOPICS_NOTE, CREDITS, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
 } from '../flow/content';
@@ -9,6 +9,7 @@ import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
   REPAIRS, harshWords, other, rephrase, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
+import { PassLine, PassRecordNote, PassScreen, PriceLine, clearPassReturn, passReturn } from './Pass';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
@@ -35,6 +36,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [phoneSignIn, setPhoneSignIn] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [passOpen, setPassOpen] = useState(() => passReturn() !== null);
 
   if (!snap.loaded) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
   if (quickExit) return <Decoy onBack={() => setQuickExit(false)} />;
@@ -47,6 +49,15 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
           onClose={() => setSettings(false)}
           onLeft={() => { setSettings(false); setJoining(false); setInviteSeen(false); setPhoneSignIn(false); }}
         />
+      </ScrollView>
+    );
+  }
+
+  // Never in front of support or the locked screen: those stay as they are for everyone.
+  if (passOpen && snap.shared && snap.role && !snap.shared.jointLocked && snap.priv.safetyResult === 'clear') {
+    return (
+      <ScrollView style={st.screen} contentContainerStyle={st.content}>
+        <PassScreen onClose={() => { clearPassReturn(); setPassOpen(false); }} />
       </ScrollView>
     );
   }
@@ -68,7 +79,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
       role, sh, priv: snap.priv,
       me: sh.names[role] || `Partner ${role}`,
       them: sh.names[other(role)] || 'your partner',
-      act: (a) => run(backend.dispatch(a)),
+      act: (a) => run(backend.dispatch(a), (e) => (e instanceof PassRequired ? setPassOpen(true) : console.warn(e))),
       pause: inSession ? () => setPauseOpen(true) : undefined,
     };
     const exit = () => setQuickExit(true);
@@ -135,6 +146,7 @@ function Welcome({ onJoin, onPhone }: { onJoin: () => void; onPhone: () => void 
       <Header title="Bothways" />
       <Text style={st.hero}>Talk it through, both ways.</Text>
       <P style={{ color: colors.muted }}>A guided conversation for two people, each on their own phone.</P>
+      <PriceLine />
       <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Sam" />
       <Button label="Start a new couple" onPress={() => run(backend.createCouple(name), (e) => setErr(e.message))} />
       <Button kind="secondary" label="I have a code from my partner" onPress={onJoin} />
@@ -280,6 +292,7 @@ function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; p
             This deletes your account, your safety check-in, your private notes, your ratings and any saved phone number.
             {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations are paused, without saying why.` : ''} This can{'\u2019'}t be undone.
           </P>
+          <PassRecordNote />
           {confirm ? (
             <>
               <Button kind="primary" label={busy ? 'Deleting\u2026' : 'Yes, delete my account and data'} disabled={busy} onPress={leave} />
@@ -821,6 +834,7 @@ function Summary({ c }: { c: Ctx }) {
       ))}
       {!c.sh.debriefDone[other(c.role)] ? <Small>{c.them} is still doing their debrief.</Small> : null}
       <Button kind="secondary" label="Start another conversation" onPress={() => c.act({ type: 'newTalk' })} />
+      <PassLine />
       <SavePhoneCard />
     </>
   );
