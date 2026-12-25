@@ -53,10 +53,9 @@ test('spots words that turn a complaint into criticism', () => {
   assert.equal(harshWords('The dishes were left overnight'), null);
 });
 
-test('nothing joint happens until both check-ins are done and the couple is not locked', () => {
-  const s = openCouple();
-  s.checkinDone.B = false;
-  assert.equal(reduce(s, 'A', { type: 'pickTopic', text: 'Dishes' }), s);
+test('nothing joint happens until both have joined, or once the couple is locked', () => {
+  const s = { ...openCouple(), joined: false };
+  assert.equal(reduce(s, 'A', { type: 'submitProblem', text: 'Dishes' }), s);
   const locked = { ...openCouple(), jointLocked: true };
   assert.equal(reduce(locked, 'A', { type: 'pickTopic', text: 'Dishes' }), locked);
 });
@@ -127,13 +126,13 @@ test('timeout pauses everything until both partners come back', () => {
   assert.equal(s.timeout, null);
 });
 
-test('screens: flagged partner sees support, the other sees a neutral lock', () => {
+test('screens: invite until the partner joins, then straight to the problem; a lock shows to both', () => {
   const s = { ...openCouple(), jointLocked: true };
-  const flagged = { ...emptyPrivate(), safetyResult: 'flag' as const };
-  const clear = { ...emptyPrivate(), safetyResult: 'clear' as const };
+  const clear = emptyPrivate();
   const ui = { inviteSeen: true, joining: false };
-  assert.equal(screenFor(s, flagged, 'B', ui), 'support');
+  assert.equal(screenFor({ ...openCouple(), joined: false }, clear, 'A', ui), 'invite');
   assert.equal(screenFor(s, clear, 'A', ui), 'locked');
+  assert.equal(screenFor(s, clear, 'B', ui), 'locked');
   assert.equal(screenFor(null, emptyPrivate(), null, ui), 'welcome');
   const open = openCouple();
   assert.equal(screenFor(open, clear, 'A', ui), 'problem');

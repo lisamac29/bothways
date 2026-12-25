@@ -227,10 +227,8 @@ begin
          updated_at = now()
    where c.id = v_couple
      and c.version = p_expected_version
-     -- Joint steps stay closed until both check-ins are done and nothing is flagged.
+     -- Joint steps open once both partners have joined, and close for good when one leaves.
      and (c.state->>'joined')::boolean
-     and (c.state#>>'{checkinDone,A}')::boolean
-     and (c.state#>>'{checkinDone,B}')::boolean
      and not (c.state->>'jointLocked')::boolean
   returning c.version into v_version;
   return v_version;

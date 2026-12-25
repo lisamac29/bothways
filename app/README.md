@@ -7,7 +7,7 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 | Step | What happens | Inspired by |
 |---|---|---|
 | Link phones | One partner starts, then shares an invite link or a 6-letter code. | n/a |
-| Private check-in | Safety screen. Any concern routes that partner to support, and joint steps lock. | Standard practice of screening each partner separately |
+| Who it's for | No screening questions. The first screen says Bothways is for everyday disagreements and points anyone afraid of their partner to 1800RESPECT and 000. Support lines and a quick exit are on every screen. | Owner's decision (Dec 2026): a safe place to work through a conversation, not a screening tool |
 | What's the problem? | Each partner writes the problem as they see it. Harsh words like "always", "never" or "you're so…" get a one-tap gentler rewording. Then both views are shown side by side and they pick one to start with. | John and Julie Gottman: complaint versus criticism |
 | Private prep | What happened, how I felt, what matters to me, one specific request. These become a gentle opener. There's an optional private "worry underneath". | The Gottmans (gentle start-up), Marshall Rosenberg (observation, feeling, need, request), Sue Johnson (the softer worry) |
 | Appreciation | Each reads out one thing they value in the other. | Christensen and Jacobson (acceptance), the Gottmans (fondness and admiration) |
@@ -22,8 +22,8 @@ Wording is Bothways' own. The app names researchers only in a neutral credit lin
 
 ## Consent, privacy and quick exit
 
-- **Consent:** nobody gets an account until they tick four boxes: 18 or older, not therapy, consent to the
-  sensitive safety-check answers, and having read the privacy policy. The agreement is saved in `consents`
+- **Consent:** nobody gets an account until they tick two boxes on the first screen: 18 or older, and agreement
+  to the privacy policy. The agreement is saved in `consents`
   with the wording version (`CONSENT_VERSION` in `src/flow/content.ts`), and it is deleted with the account.
   Bump the version whenever the wording changes, and everyone is asked again.
 - **Privacy policy:** `PRIVACY` in `src/flow/content.ts`. **The wording is a draft for legal review**, and the
@@ -41,7 +41,7 @@ any phone or computer.
 
 - One-time setup: repository Settings > Pages > Source: **GitHub Actions**.
 - The address is unlisted and asks search engines not to index it, but it has no password:
-  anyone who has the link can open it. Share it only with testers until the safety check has
+  anyone who has the link can open it. (Previously: share only with testers until the safety check had
   had clinical review.
 - To change the address, set `EXPO_PUBLIC_WEB_URL` and `expo.experiments.baseUrl` in `app.json`.
 
@@ -92,8 +92,8 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 | Safety check-in answers and result | `checkins` | Only the person who answered |
 | Prep notes (facts, feelings, needs) and debrief ratings | `private_notes` | Only the owner |
 
-- The safety flag is decided **on the server** (`submit_checkin`). The other partner's phone only learns that joint conversations are locked, never who or why.
-- Clients can't write the server-owned parts of the shared state (`code`, `joined`, `names`, `checkinDone`, `jointLocked`). `update_state()` copies them back from the database, and refuses all joint updates until both check-ins are done and nothing is flagged.
+- The safety check-in was removed from the app in Dec 2026. Its table and functions (`checkins`, `submit_checkin`, `retake_checkin`) remain in the database unused, and a flagged check-in still can't be retaken.
+- Clients can't write the server-owned parts of the shared state (`code`, `joined`, `names`, `checkinDone`, `jointLocked`). `update_state()` copies them back from the database, and refuses all joint updates until both partners have joined, and after one has left.
 - Shared updates use a version number, so two phones tapping at once can't overwrite each other.
 - `leave_couple()` deletes the person's check-in and notes, and locks the couple for the partner who remains.
 - `delete_my_account()` runs `leave_couple()` and then deletes the sign-in record itself, so nothing about the person is kept. It backs "Delete my account" under Support and settings, which the App Store requires for any app that creates accounts, guest accounts included.
@@ -119,7 +119,7 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 
 ## Before real users
 
-- Replace the safety questions with a clinically reviewed screen, and add safety planning and a route to a real person.
+- Decide whether to bring back any screening. It was removed by the owner's decision; a clinician's view is still worth having.
 - Decide with a clinician what the locked partner sees; even a neutral message can signal a disclosure.
 - Replace anonymous sign-in, add a quick-exit that needs a passcode to reopen, and get a Privacy Act review of data retention.
 - Clocks: the timeout countdown uses each phone's own clock, so phones can disagree by a few seconds.

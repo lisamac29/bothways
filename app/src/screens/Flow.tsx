@@ -3,7 +3,7 @@ import { Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Tex
 import { backend, useSnapshot } from '../backend';
 import { WEB_URL } from '../backend/config';
 import {
-  BIG_TOPICS_NOTE, CREDITS, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
+  BIG_TOPICS_NOTE, CREDITS, RESOURCES, TIMEOUT_CHOICES, TOPICS, WHY,
 } from '../flow/content';
 import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
@@ -83,8 +83,6 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
     };
     const screens: Record<string, () => React.ReactNode> = {
       invite: () => <Invite c={ctx} onNext={() => setInviteSeen(true)} />,
-      safety: () => <Safety c={ctx} onExit={exit} />,
-      support: () => <Support c={ctx} onExit={exit} />,
       locked: () => <Locked c={ctx} />,
       waitPartner: () => <WaitPartner c={ctx} />,
       problem: () => <Problem c={ctx} />,
@@ -223,52 +221,7 @@ function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
         <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setErr), () => setErr('Sharing isn\u2019t available here. Tell your partner the code instead.'))} />
       ) : null}
       {err ? <Small>{err}</Small> : null}
-      {c.sh.joined ? <P style={st.ok}>{c.them} has joined.</P> : null}
-      <Button label="Next: a private check-in" onPress={onNext} />
-    </>
-  );
-}
-
-// ---------- safety ----------
-
-function Safety({ c, onExit }: { c: Ctx; onExit: () => void }) {
-  const [answers, setAnswers] = useState<Record<string, SafetyAnswer>>({});
-  const [busy, setBusy] = useState(false);
-  const done = SAFETY_QUESTIONS.every((q) => answers[q.id]);
-  const opts: [SafetyAnswer, string][] = [['yes', 'Yes'], ['no', 'No'], ['skip', 'Prefer not to say']];
-  return (
-    <>
-      <Header title="Private check-in" who={c.me} />
-      <Banner>Only you see these answers. Your partner never does.</Banner>
-      {SAFETY_QUESTIONS.map((q, i) => (
-        <View key={q.id} style={st.q}>
-          <Text style={kit.small}>{i + 1}. {q.text}</Text>
-          <Row style={{ marginTop: 8 }}>
-            {opts.map(([v, label]) => (
-              <Chip key={v} label={label} selected={answers[q.id] === v} onPress={() => setAnswers({ ...answers, [q.id]: v })} />
-            ))}
-          </Row>
-        </View>
-      ))}
-      <Button
-        label="Finish check-in"
-        disabled={!done || busy}
-        onPress={() => { setBusy(true); run(backend.submitCheckin(answers).finally(() => setBusy(false))); }}
-      />
-      <Why k="safety" />
-    </>
-  );
-}
-
-function Support({ c, onExit }: { c: Ctx; onExit: () => void }) {
-  return (
-    <>
-      <Header title="Support for you" who={c.me} />
-      <P>Thank you for answering honestly. Based on what you shared, a guided conversation through an app isn{'\u2019'}t the right tool right now. You deserve support from a real person.</P>
-      <ResourceList />
-      <Banner>Your partner will not see your answers. Their phone will only say that joint conversations aren{'\u2019'}t available.</Banner>
-      <Small>To protect anyone who might be pressured to change their answers, the check-in can{'\u2019'}t be retaken. If you want to stop using Bothways, you can delete your account under Support and settings.</Small>
-      <Why k="safety" />
+      <Waiting text="Waiting for your partner to join. You'll both start as soon as they do." />
     </>
   );
 }
@@ -314,8 +267,8 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
         <>
           <Text style={st.section}>Delete my account and data</Text>
           <P>
-            This deletes your account, your safety check-in, your private notes, your ratings and any saved phone number.
-            {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations are paused, without saying why.` : ''} This can{'\u2019'}t be undone.
+            This deletes your account, your private notes, your ratings and any saved phone number.
+            {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations have ended.` : ''} This can{'\u2019'}t be undone.
           </P>
           {confirm ? (
             <>
@@ -336,8 +289,8 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
 function Locked({ c }: { c: Ctx }) {
   return (
     <>
-      <Header title="Joint conversations paused" who={c.me} />
-      <P>Guided conversations aren{'\u2019'}t available for your couple right now.</P>
+      <Header title="Joint conversations have ended" who={c.me} />
+      <P>Your partner is no longer linked with you on Bothways. To start again, delete your account under Support and settings, then create a new couple.</P>
       <P>If you{'\u2019'}d like to talk things through, a counsellor can help. Support lines are listed under Support and settings below.</P>
     </>
   );
@@ -348,10 +301,9 @@ function WaitPartner({ c }: { c: Ctx }) {
   return (
     <>
       <Header title="Almost there" who={c.me} />
-      <P style={st.ok}>Your check-in is done.</P>
       <Waiting text={!c.sh.joined
         ? `Waiting for your partner to join with code ${c.sh.code}.`
-        : `Waiting for ${c.them} to finish their private check-in.`} />
+        : `Waiting for ${c.them}.`} />
       {!c.sh.joined ? <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setNote), () => setNote('Sharing isn\u2019t available here. Tell your partner the code instead.'))} /> : null}
       {note ? <Small>{note}</Small> : null}
     </>

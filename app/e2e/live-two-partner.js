@@ -60,13 +60,10 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   const B = await mk('/join?code=' + code.toLowerCase());
   ok('Invite link prefills the code', (await B.getByLabel('Code').inputValue()) === code);
   await fill(B, 'Your first name', 'TestAlex'); await tap(B, 'Link our phones');
-  ok('A sees B join without refreshing', await see(A, 'TestAlex has joined'));
+  ok('A moves on as soon as B joins, without refreshing', await see(A, 'what’s the problem for you'));
   const C = await mk();
   await tap(C, 'I have a code'); await fill(C, 'Your first name', 'TestEve'); await fill(C, 'Code', code); await tap(C, 'Link our phones');
   ok('A third person cannot join a full couple', await see(C, 'already has two partners'));
-  await tap(A, 'Next: a private check-in'); await answer(A); await tap(A, 'Finish check-in');
-  ok('A waits for B check-in', await see(A, 'finish their private check-in'));
-  await answer(B); await tap(B, 'Finish check-in');
   ok('Both reach "What\'s the problem?"', await see(A, 'what’s the problem for you') && await see(B, 'what’s the problem for you'));
   await fill(A, 'The problem, as I see it', 'You never help after dinner');
   ok('Harsh wording gets a gentler suggestion', await see(A, 'A gentler way to say it'));
@@ -137,41 +134,28 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await tap(A, 'Leave and delete my account'); await tap(A, 'Yes, delete my account and data', { wait: 3000 });
   ok('After deleting, A is asked for consent again', await A.getByRole('checkbox').count() === 2);
   ok('A is back at the start after leaving', await see(A, 'Start a new couple'));
-  ok('B sees joint conversations paused', await see(B, 'Joint conversations paused', 15000));
+  ok('B sees that joint conversations have ended', await see(B, 'Joint conversations have ended', 15000));
   
   await B.getByRole('button',{name:'Support and settings'}).click(); await B.waitForTimeout(800);
   await tap(B, 'Leave and delete my account'); await tap(B, 'Yes, delete my account and data', { wait: 3000 });
   ok('B is back at the start after leaving', await see(B, 'Start a new couple'));
 
-  // ---------- Scenario 2: safety flag ----------
+  // ---------- Scenario 2: no safety questions; quick exit ----------
   const A2 = await mk(), B2 = await mk();
+  ok('The first screen points anyone afraid of their partner to support', await see(A2, '1800RESPECT on 1800 737 732'));
   await fill(A2, 'Your first name', 'TestSam2'); await tap(A2, 'Start a new couple');
   const code2 = (await A2.locator('text=/^[A-Z2-9]{6}$/').first().textContent()).trim();
   await tap(B2, 'I have a code'); await fill(B2, 'Your first name', 'TestAlex2'); await fill(B2, 'Code', code2); await tap(B2, 'Link our phones');
-  await tap(A2, 'Next: a private check-in'); await answer(A2); await tap(A2, 'Finish check-in');
-  await answer(B2, true); await tap(B2, 'Finish check-in');
-  ok('Flagged partner sees support lines and quick exit', await see(B2, 'Support for you') && await B2.getByRole('button', { name: 'Quick exit' }).count() > 0);
-  ok('Other partner sees a neutral pause with no reason', await see(A2, 'Joint conversations paused', 15000));
-  const a2 = await body(A2);
-  ok('Other partner\'s screen does not mention fear or the answers', !/afraid|flag|answered|check-in result/i.test(a2));
+  ok('Once B joins, both go straight to the problem, with no questions', await see(A2, 'what’s the problem for you', 15000) && await see(B2, 'what’s the problem for you'));
+  ok('No safety questions anywhere in the start', !/afraid of your partner\?|physically hurt/i.test(await body(B2)));
   await B2.getByRole('button', { name: 'Quick exit' }).first().click();
   await B2.waitForURL(/google\.com/, { timeout: 8000 }).catch(() => {});
   ok('Quick exit replaces the page with a weather search', B2.url().includes('google.com/search?q=weather'), B2.url());
   await B2.goBack().catch(() => {}); await B2.waitForTimeout(1500);
   ok('Back does not return to Bothways', !B2.url().includes(BASE), B2.url());
   await B2.goto('http://localhost:'+PORT+BASE+'/'); await B2.waitForTimeout(4000);
-  ok('Reopening the site returns to the same place', await see(B2, 'Support for you'));
-  ok('No retake is offered to the flagged partner', await B2.getByRole('button', { name: /mistake/ }).count() === 0);
-  const retake = await B2.evaluate(async () => {
-    const k = Object.keys(localStorage).find((x) => x.endsWith('-auth-token'));
-    const tok = JSON.parse(localStorage.getItem(k)).access_token;
-    const r = await fetch('https://pcuxfrosfaljaykngjkt.supabase.co/rest/v1/rpc/retake_checkin', { method: 'POST', headers: { apikey: 'sb_publishable_9K-194tj4G43QvBau6qhyA_J3R9x89o', Authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: '{}' });
-    return r.status + ' ' + (await r.text()).slice(0, 120);
-  });
-  ok('The database refuses a retake after a flag', /check-in is final/.test(retake), retake);
-  await A2.reload(); await A2.waitForTimeout(4000);
-  ok('The other partner stays paused', await see(A2, 'Joint conversations paused'));
-  
+  ok('Reopening the site returns to the same place', await see(B2, 'what’s the problem for you'));
+
   for (const p of [A2, B2, P0]) { await p.getByRole('button',{name:'Support and settings'}).click(); await p.waitForTimeout(800); await tap(p, /^(Leave and delete my account|Delete my account)$/); await tap(p, 'Yes, delete my account and data', { wait: 3000 }); }
 
   console.log('\nPAGE ERRORS:', errs.length ? errs : 'none');

@@ -46,7 +46,7 @@ function Check({ checked, label, onToggle }: { checked: boolean; label: string; 
 
 /** The two consent ticks, for the first screen. `ok` is true once both are ticked. */
 export function useConsent() {
-  const [on, setOn] = useState<Record<ConsentId, boolean>>({ adult: false, sensitive: false });
+  const [on, setOn] = useState<Record<ConsentId, boolean>>({ adult: false, policy: false });
   const [reading, setReading] = useState(false);
   const ok = CONSENT_ITEMS.every((i) => on[i.id]);
   const accept = () => backend.acceptConsent(CONSENT_VERSION, CONSENT_ITEMS.map((i) => i.id));
