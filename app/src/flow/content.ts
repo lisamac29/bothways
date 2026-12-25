@@ -69,3 +69,52 @@ export const CREDITS =
   'Inspired by published research from John and Julie Gottman, Andrew Christensen and Neil Jacobson, Howard Markman and Scott Stanley, Marshall Rosenberg, and Sue Johnson. Bothways is independent and is not affiliated with or endorsed by them or their organisations.';
 
 export type WhyKey = keyof typeof WHY;
+
+// ---------- Consent and privacy (DRAFT wording: for legal review before real users) ----------
+
+/** Bump this when the wording changes, so everyone is asked again. */
+export const CONSENT_VERSION = '2026-12-draft-1';
+
+export const CONSENT_ITEMS = [
+  { id: 'adult', text: 'I\u2019m 18 or older.' },
+  { id: 'notTherapy', text: 'I understand Bothways guides conversations between partners. It isn\u2019t counselling, therapy or a crisis service, and nobody monitors what we write.' },
+  { id: 'sensitive', text: 'I agree that Bothways may collect my answers to the private safety check, which can include sensitive information about my relationship and wellbeing. They are used only to decide whether joint conversations are offered, and my partner never sees them.' },
+  { id: 'policy', text: 'I\u2019ve read the privacy policy.' },
+] as const;
+
+export type ConsentId = (typeof CONSENT_ITEMS)[number]['id'];
+
+/** Privacy policy, written against the Australian Privacy Principles. Square-bracketed items are for the operator to fill in. */
+export const PRIVACY: { h: string; p: string[] }[] = [
+  { h: 'Who we are', p: [
+    'Bothways is operated by [operator legal name and ABN]. You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that operator.',
+  ] },
+  { h: 'What we collect', p: [
+    'Your first name, and a code that links your account with your partner\u2019s.',
+    'Your answers to the private safety check. These can be sensitive, so we only collect them with your consent.',
+    'What you write during a conversation. Some of it is shared with your partner: the problem as you see it, the topic, what you appreciate, your pattern and your agreed steps. Your private preparation notes and your debrief ratings are only for you.',
+    'If you choose to save your account, your mobile number.',
+    'Technical records needed to run the service, such as an account ID and the times you used it. We don\u2019t use advertising or tracking tools.',
+  ] },
+  { h: 'Why we collect it', p: [
+    'To run guided conversations between you and your partner, to decide whether joint conversations are safe to offer, to let you sign in again, and to keep the service secure. We don\u2019t sell your information or use it for advertising.',
+  ] },
+  { h: 'Who can see it', p: [
+    'Your partner sees only the items listed above as shared. If your safety check means joint conversations are paused, your partner is told they are paused, without the reason.',
+    'Our service providers store and process information for us: Supabase, on Amazon Web Services servers in Sydney, Australia, for the database, and Twilio, to send sign-in codes by text if you save your mobile number. Twilio may process your number outside Australia, including in the United States.',
+    'We may disclose information if the law requires it, or to lessen a serious threat to someone\u2019s life, health or safety.',
+  ] },
+  { h: 'How long we keep it', p: [
+    'Until you delete your account. You can do that at any time under Support and settings. It deletes your account and everything you entered. If you are in a couple, your partner keeps what was shared with them during conversations you had together, until they delete their own account.',
+  ] },
+  { h: 'Access, correction and complaints', p: [
+    'You can ask us for a copy of your information, or ask us to correct it, by contacting [privacy contact email]. We\u2019ll respond within 30 days.',
+    'If you\u2019re unhappy with how we handled your information, contact us first. If we don\u2019t resolve it, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au or on 1300 363 992.',
+  ] },
+  { h: 'Your safety', p: [
+    'Bothways isn\u2019t an emergency service. If you\u2019re in danger, call 000. The support lines under Support and settings are free and confidential.',
+  ] },
+  { h: 'Changes', p: [
+    'If we change this policy in a way that matters, we\u2019ll ask for your consent again in the app.',
+  ] },
+];

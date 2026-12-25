@@ -249,6 +249,18 @@ begin
   end if;
 end $$;
 
+-- Consent records: one per account, for the current wording version. Deleted with the account.
+create table public.consents (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  version text not null,
+  items text[] not null,
+  accepted_at timestamptz not null default now()
+);
+alter table public.consents enable row level security;
+create policy consents_own_read on public.consents for select to authenticated using (user_id = (select auth.uid()));
+create policy consents_own_insert on public.consents for insert to authenticated with check (user_id = (select auth.uid()));
+create policy consents_own_update on public.consents for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
 -- Full account deletion (Apple 5.1.1(v) and APP 11.2): leave the couple, then
 -- delete the sign-in record itself. Works whether or not the person is in a couple.
 create or replace function public.delete_my_account() returns void

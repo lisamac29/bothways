@@ -10,6 +10,8 @@ import {
   REPAIRS, harshWords, other, rephrase, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
+import { Consent, PrivacyPolicy } from './Privacy';
+import { Cover, ExitTab, useCover } from './QuickExit';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
 } from '../ui/kit';
@@ -31,23 +33,31 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const snap = useSnapshot();
   const [joining, setJoining] = useState(!!inviteCode);
   const [inviteSeen, setInviteSeen] = useState(false);
-  const [quickExit, setQuickExit] = useState(false);
+  const { cover, exit, reopen } = useCover();
+  const [policy, setPolicy] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [phoneSignIn, setPhoneSignIn] = useState(false);
   const [settings, setSettings] = useState(false);
 
-  if (!snap.loaded) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
-  if (quickExit) return <Decoy onBack={() => setQuickExit(false)} />;
+  if (cover) return <Cover onReopen={reopen} />;
+  if (!snap.loaded || cover === null) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
+  const page = (children: React.ReactNode) => (
+    <View style={{ flex: 1 }}>
+      <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ExitTab onExit={exit} />
+    </View>
+  );
+  if (policy) return page(<PrivacyPolicy onBack={() => setPolicy(false)} />);
+  if (!snap.consented) return page(<Consent />);
   if (settings) {
-    return (
-      <ScrollView style={st.screen} contentContainerStyle={st.content}>
+    return page(
         <Settings
           inCouple={!!snap.shared && !!snap.role}
           partner={snap.shared && snap.role ? snap.shared.names[other(snap.role)] || 'your partner' : 'your partner'}
           onClose={() => setSettings(false)}
           onLeft={() => { setSettings(false); setJoining(false); setInviteSeen(false); setPhoneSignIn(false); }}
-        />
-      </ScrollView>
+          onPolicy={() => setPolicy(true)}
+        />,
     );
   }
 
@@ -71,7 +81,6 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
       act: (a) => run(backend.dispatch(a)),
       pause: inSession ? () => setPauseOpen(true) : undefined,
     };
-    const exit = () => setQuickExit(true);
     const screens: Record<string, () => React.ReactNode> = {
       invite: () => <Invite c={ctx} onNext={() => setInviteSeen(true)} />,
       safety: () => <Safety c={ctx} onExit={exit} />,
@@ -98,7 +107,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   }
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {body}
         <Pressable accessibilityRole="button" onPress={() => setSettings(true)} style={{ marginTop: 28, alignSelf: 'center' }}>
@@ -110,7 +119,8 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
         onClose={() => setPauseOpen(false)}
         onPick={(m) => { setPauseOpen(false); run(backend.dispatch({ type: 'startTimeout', minutes: m })); }}
       />
-    </>
+      <ExitTab onExit={exit} />
+    </View>
   );
 }
 
@@ -280,7 +290,7 @@ function ResourceList() {
   );
 }
 
-function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; partner: string; onClose: () => void; onLeft: () => void }) {
+function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: boolean; partner: string; onClose: () => void; onLeft: () => void; onPolicy: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -296,6 +306,9 @@ function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; p
       <Text style={st.section}>Support lines</Text>
       <ResourceList />
       <SavePhoneCard />
+      <Text style={st.section}>Privacy</Text>
+      <Button kind="link" label="Read the privacy policy" onPress={onPolicy} />
+      <Small>Quick exit: the red Exit button on every screen hides Bothways at once. In the app it shows a weather screen; press and hold the temperature for 3 seconds to come back.</Small>
       {backend.kind === 'supabase' ? (
         <>
           <Text style={st.section}>Delete my account and data</Text>
@@ -326,18 +339,6 @@ function Locked({ c }: { c: Ctx }) {
       <P>Guided conversations aren{'\u2019'}t available for your couple right now.</P>
       <P>You can still use the solo skills in the app, or talk with a counsellor. Support lines are listed under Support and settings below.</P>
     </>
-  );
-}
-
-function Decoy({ onBack }: { onBack: () => void }) {
-  return (
-    <View style={[st.screen, { alignItems: 'center', paddingTop: 100, paddingHorizontal: 24 }]}>
-      <Text style={{ fontSize: 20, fontWeight: '600' }}>Weather</Text>
-      <Text style={{ fontSize: 72, fontWeight: '300' }}>22{'\u00b0'}</Text>
-      <P>Partly cloudy</P>
-      <Small style={{ textAlign: 'center' }}>(Quick exit: a real release would close to a neutral screen and need a passcode to reopen.)</Small>
-      <Button kind="link" label="Back to Bothways" onPress={onBack} />
-    </View>
   );
 }
 

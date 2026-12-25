@@ -21,7 +21,7 @@ export class DemoBackend implements Backend, DemoControls {
 
   private build(): Snapshot {
     const role = this.members[this.viewing] ? this.viewing : null;
-    return { loaded: true, role, shared: role ? this.shared : null, priv: this.priv[this.viewing], phone: null };
+    return { loaded: true, role, shared: role ? this.shared : null, priv: this.priv[this.viewing], phone: null, consented: true };
   }
   private emit() {
     this.snap = this.build();
@@ -99,6 +99,8 @@ export class DemoBackend implements Backend, DemoControls {
     this.priv[r] = { ...this.priv[r], ...patch };
     this.emit();
   }
+
+  async acceptConsent() {}
 
   async reset() {
     this.shared = null;

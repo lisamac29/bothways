@@ -9,6 +9,8 @@ export type Snapshot = {
   priv: PrivateState;
   /** Supabase only: the verified phone on this account, if any. */
   phone: string | null;
+  /** True once this account has agreed to the current consent wording (always true in demo mode). */
+  consented: boolean;
 };
 
 /** Texted-code sign-in. Only the Supabase backend offers it. */
@@ -30,6 +32,8 @@ export interface Backend {
   retakeCheckin(): Promise<void>;
   dispatch(action: Action): Promise<void>;
   savePrivate(patch: { prep?: Prep; debrief?: Debrief }): Promise<void>;
+  /** Record that this account agreed to the consent items, at this wording version. */
+  acceptConsent(version: string, items: string[]): Promise<void>;
   /** Leave the couple on this device and start again. */
   reset(): Promise<void>;
 }

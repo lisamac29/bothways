@@ -20,6 +20,18 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 
 Wording is Bothways' own. The app names researchers only in a neutral credit line ("Inspired by published research from…") with a no-affiliation statement. It uses no program names or trademarks, and makes no claim of endorsement or of the original studies' results.
 
+## Consent, privacy and quick exit
+
+- **Consent:** nobody gets an account until they tick four boxes: 18 or older, not therapy, consent to the
+  sensitive safety-check answers, and having read the privacy policy. The agreement is saved in `consents`
+  with the wording version (`CONSENT_VERSION` in `src/flow/content.ts`), and it is deleted with the account.
+  Bump the version whenever the wording changes, and everyone is asked again.
+- **Privacy policy:** `PRIVACY` in `src/flow/content.ts`. **The wording is a draft for legal review**, and the
+  square-bracketed items (operator name, ABN, contact) must be filled in before real users.
+- **Quick exit:** a red Exit button sits on every screen. On the web, it replaces the tab with a weather search,
+  so Back doesn't return to Bothways. In the app, it shows a plain weather screen that stays up when the app is
+  reopened. Press and hold the temperature for 3 seconds to come back.
+
 ## Web version (for testers)
 
 The same app runs in a browser, on the live database. GitHub Actions builds it on every push

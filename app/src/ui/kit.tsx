@@ -136,7 +136,7 @@ export function Bullets({ items }: { items: string[] }) {
 }
 
 export const s = StyleSheet.create({
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 56 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.brand },
   headTitle: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.ink },
   stepper: { fontSize: 12, color: colors.muted },
