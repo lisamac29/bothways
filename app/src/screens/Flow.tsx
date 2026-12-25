@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import * as ExpoLinking from 'expo-linking';
-import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { backend, useSnapshot } from '../backend';
+import { WEB_URL } from '../backend/config';
 import {
   BIG_TOPICS_NOTE, CREDITS, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
 } from '../flow/content';
@@ -163,9 +163,32 @@ function Join({ onBack, initialCode }: { onBack: () => void; initialCode?: strin
   );
 }
 
+function inviteLink(code: string) {
+  // On the web, use wherever this copy is hosted; in the app, the hosted web version.
+  const base = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.href.replace(/\/(join)?(\?.*)?(#.*)?$/, '')
+    : WEB_URL;
+  return `${base}/join?code=${encodeURIComponent(code)}`;
+}
+
 function inviteMessage(c: Ctx) {
-  const link = ExpoLinking.createURL('join', { queryParams: { code: c.sh.code } });
-  return `${c.me} has invited you to Bothways, an app for guided conversations as a couple. Open this link on your phone: ${link} (or enter code ${c.sh.code} in the app).`;
+  return `${c.me} has invited you to Bothways, an app for guided conversations as a couple. Open this link on your phone: ${inviteLink(c.sh.code)} (or enter code ${c.sh.code} in the app).`;
+}
+
+/** Share the invite: the share sheet where there is one, otherwise copy it. Returns a note to show, if any. */
+async function shareInvite(c: Ctx): Promise<string> {
+  const message = inviteMessage(c);
+  if (Platform.OS === 'web') {
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: { text: string }) => Promise<void> }) : null;
+    if (nav?.share) {
+      try { await nav.share({ text: message }); return ''; } catch { /* cancelled or blocked: fall through to copy */ }
+    }
+    try { await navigator.clipboard.writeText(message); return 'Invite copied. Paste it into a message to your partner.'; } catch {
+      return `Send your partner this link: ${inviteLink(c.sh.code)}`;
+    }
+  }
+  await Share.share({ message });
+  return '';
 }
 
 function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
@@ -176,7 +199,7 @@ function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
       <P>Send your partner an invite, or ask them to download Bothways and enter this code:</P>
       <Text style={st.code} selectable>{c.sh.code}</Text>
       {!c.sh.joined ? (
-        <Button kind="secondary" label="Share invite" onPress={() => run(Share.share({ message: inviteMessage(c) }), () => setErr('Sharing isn\u2019t available here. Tell your partner the code instead.'))} />
+        <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setErr), () => setErr('Sharing isn\u2019t available here. Tell your partner the code instead.'))} />
       ) : null}
       {err ? <Small>{err}</Small> : null}
       {c.sh.joined
@@ -319,6 +342,7 @@ function Decoy({ onBack }: { onBack: () => void }) {
 }
 
 function WaitPartner({ c }: { c: Ctx }) {
+  const [note, setNote] = useState('');
   return (
     <>
       <Header title="Almost there" step="Step 2 of 6" who={c.me} />
@@ -326,7 +350,8 @@ function WaitPartner({ c }: { c: Ctx }) {
       <Waiting text={!c.sh.joined
         ? `Waiting for your partner to join with code ${c.sh.code}.`
         : `Waiting for ${c.them} to finish their private check-in.`} />
-      {!c.sh.joined ? <Button kind="secondary" label="Share invite" onPress={() => run(Share.share({ message: inviteMessage(c) }))} /> : null}
+      {!c.sh.joined ? <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setNote), () => setNote('Sharing isn\u2019t available here. Tell your partner the code instead.'))} /> : null}
+      {note ? <Small>{note}</Small> : null}
       <SavePhoneCard />
     </>
   );

@@ -6,12 +6,15 @@ const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const PORT=8133;
 const WEB_DIR=process.env.WEB_DIR || 'dist';
-http.createServer((q,r)=>{let p=path.join(WEB_DIR,q.url.split('?')[0]);if(!fs.existsSync(p)||fs.statSync(p).isDirectory())p=path.join(WEB_DIR,'index.html');r.writeHead(200,{'content-type':p.endsWith('.js')?'text/javascript':'text/html'});fs.createReadStream(p).pipe(r)}).listen(PORT);
+// BASE matches expo.experiments.baseUrl in app.json (the GitHub Pages path).
+const BASE=process.env.BASE ?? '/bothways';
+// Serve like GitHub Pages: files under BASE, and 404.html (a copy of index.html) for anything else.
+http.createServer((q,r)=>{const u=q.url.split('?')[0];let p=u.startsWith(BASE+'/')||u===BASE?path.join(WEB_DIR,u.slice(BASE.length)):null;let code=200;if(!p||!fs.existsSync(p)||fs.statSync(p).isDirectory()){p=path.join(WEB_DIR,'index.html');code=u===BASE||u===BASE+'/'?200:404;}r.writeHead(code,{'content-type':p.endsWith('.js')?'text/javascript':'text/html'});fs.createReadStream(p).pipe(r)}).listen(PORT);
 const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'FAIL',name,extra]); console.log(pass?'PASS':'FAIL', name, extra);};
 (async () => {
   const b = await chromium.launch();
   const errs=[];
-  const mk = async (url='/') => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:'+PORT+url); await p.waitForTimeout(4000); return p; };
+  const mk = async (url='/') => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:'+PORT+BASE+(url==='/'?'/':url)); await p.waitForTimeout(4000); return p; };
   const tap = async (p, t, opts={}) => { await p.getByRole('button', { name: t, exact: !!opts.exact }).first().click({ timeout: 15000 }); await p.waitForTimeout(opts.wait ?? 1200); };
   const fill = (p, l, v) => p.getByLabel(l, { exact: false }).first().fill(v);
   const see = async (p, t, ms=12000) => { try { await p.getByText(t, { exact: false }).first().waitFor({ timeout: ms }); return true; } catch { return false; } };
@@ -24,6 +27,10 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   const code = (await A.locator('text=/^[A-Z2-9]{6}$/').first().textContent()).trim();
   ok('A creates couple and gets a code', /^[A-Z2-9]{6}$/.test(code), code);
   ok('Share invite button shown', await A.getByRole('button',{name:'Share invite'}).count() > 0);
+  await A.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await tap(A, 'Share invite');
+  const clip = await A.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+  ok('Invite is copied with a web link to this site', clip.includes('http://localhost:'+PORT+BASE+'/join?code='+code), clip.slice(-80));
   const B0 = await mk();
   await tap(B0, 'I have a code'); await fill(B0, 'Your first name', 'TestAlex'); await fill(B0, 'Code', 'ZZZZZZ'); await tap(B0, 'Link our phones');
   ok('Wrong code is rejected with a message', await see(B0, 'doesn’t match'));

@@ -20,6 +20,19 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 
 Wording is Bothways' own. The app names researchers only in a neutral credit line ("Inspired by published research from…") with a no-affiliation statement. It uses no program names or trademarks, and makes no claim of endorsement or of the original studies' results.
 
+## Web version (for testers)
+
+The same app runs in a browser, on the live database. GitHub Actions builds it on every push
+(`.github/workflows/web.yml`) and publishes it to GitHub Pages at
+https://lisamac29.github.io/bothways/. Invite links point there, so a partner can open one on
+any phone or computer.
+
+- One-time setup: repository Settings > Pages > Source: **GitHub Actions**.
+- The address is unlisted and asks search engines not to index it, but it has no password:
+  anyone who has the link can open it. Share it only with testers until the safety check has
+  had clinical review.
+- To change the address, set `EXPO_PUBLIC_WEB_URL` and `expo.experiments.baseUrl` in `app.json`.
+
 ## Run it
 
 ```sh

@@ -33,7 +33,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/flow/*.test.ts",
     "export:web": "EXPO_PUBLIC_MODE=demo expo export --platform web",
-    "start:demo": "EXPO_PUBLIC_MODE=demo expo start"
+    "start:demo": "EXPO_PUBLIC_MODE=demo expo start",
+    "export:web:live": "expo export --platform web"
   },
   "private": true
 }
