@@ -30,6 +30,9 @@
     "plugins": [
       "expo-router"
     ],
-    "scheme": "bothways"
+    "scheme": "bothways",
+    "experiments": {
+      "baseUrl": "/bothways"
+    }
   }
 }
