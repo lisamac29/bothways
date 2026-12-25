@@ -104,12 +104,12 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   // leave
   await A.getByRole('button',{name:'Support and settings'}).click(); await A.waitForTimeout(800);
   ok('Settings shows support lines', await see(A, '1800RESPECT'));
-  await tap(A, 'Leave this couple'); await tap(A, 'Yes, leave and delete my data', { wait: 3000 });
+  await tap(A, 'Leave and delete my account'); await tap(A, 'Yes, delete my account and data', { wait: 3000 });
   ok('A is back at the start after leaving', await see(A, 'Start a new couple'));
   ok('B sees joint conversations paused', await see(B, 'Joint conversations paused', 15000));
   
   await B.getByRole('button',{name:'Support and settings'}).click(); await B.waitForTimeout(800);
-  await tap(B, 'Leave this couple'); await tap(B, 'Yes, leave and delete my data', { wait: 3000 });
+  await tap(B, 'Leave and delete my account'); await tap(B, 'Yes, delete my account and data', { wait: 3000 });
   ok('B is back at the start after leaving', await see(B, 'Start a new couple'));
 
   // ---------- Scenario 2: safety flag ----------
@@ -129,7 +129,7 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await tap(B2, 'answered something by mistake'); await answer(B2); await tap(B2, 'Finish check-in');
   ok('After a clear retake both continue', await see(A2, 'what’s the problem for you', 15000) && await see(B2, 'what’s the problem for you'));
   
-  for (const p of [A2, B2]) { await p.getByRole('button',{name:'Support and settings'}).click(); await p.waitForTimeout(800); await tap(p, 'Leave this couple'); await tap(p, 'Yes, leave and delete my data', { wait: 3000 }); }
+  for (const p of [A2, B2]) { await p.getByRole('button',{name:'Support and settings'}).click(); await p.waitForTimeout(800); await tap(p, 'Leave and delete my account'); await tap(p, 'Yes, delete my account and data', { wait: 3000 }); }
 
   console.log('\nPAGE ERRORS:', errs.length ? errs : 'none');
   console.log(`\nSUMMARY ${results.filter(r=>r[0]==='PASS').length}/${results.length} passed`);

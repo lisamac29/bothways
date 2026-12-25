@@ -249,12 +249,22 @@ begin
   end if;
 end $$;
 
+-- Full account deletion (Apple 5.1.1(v) and APP 11.2): leave the couple, then
+-- delete the sign-in record itself. Works whether or not the person is in a couple.
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  perform public.leave_couple();
+  delete from auth.users where id = auth.uid();
+end $$;
+
 revoke execute on all functions in schema public from public, anon;
 -- Supabase grants new functions to `authenticated` by default: take back the internal helpers.
 revoke execute on function public.refresh_checkin_state(uuid), public.checkin_is_flagged(jsonb) from authenticated;
 grant execute on function public.create_couple(text, jsonb), public.join_couple(text, text),
   public.submit_checkin(jsonb), public.retake_checkin(), public.update_state(integer, jsonb),
-  public.leave_couple(), public.my_couple_id(), public.my_role() to authenticated;
+  public.leave_couple(), public.delete_my_account(), public.my_couple_id(), public.my_role() to authenticated;
 
 -- Live updates for both phones (RLS still applies to what each phone receives).
 alter publication supabase_realtime add table public.couples;

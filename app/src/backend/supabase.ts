@@ -228,8 +228,9 @@ export class SupabaseBackend implements Backend {
     if (error) throw friendly(error);
   }
 
+  /** Leave the couple and delete this account, including the sign-in record. */
   async reset() {
-    const { error } = await this.db.rpc('leave_couple');
+    const { error } = await this.db.rpc('delete_my_account');
     if (error) throw friendly(error);
     if (this.channel) await this.db.removeChannel(this.channel);
     if (this.poll) clearInterval(this.poll);
@@ -238,7 +239,10 @@ export class SupabaseBackend implements Backend {
     this.live = false;
     this.coupleId = null;
     this.version = 0;
-    this.set({ role: null, shared: null, priv: emptyPrivate() });
+    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null });
+    // The old session belongs to a deleted account: drop it and start a fresh guest one.
+    await this.db.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    this.userId = null;
+    await this.init();
   }
 }
-

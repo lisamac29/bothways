@@ -273,17 +273,20 @@ function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; p
       <Text style={st.section}>Support lines</Text>
       <ResourceList />
       <SavePhoneCard />
-      {inCouple ? (
+      {backend.kind === 'supabase' ? (
         <>
-          <Text style={st.section}>Leave and delete my data</Text>
-          <P>This deletes your safety check-in, your private notes and your ratings, and removes you from the couple. {partner}{'\u2019'}s phone will say that joint conversations are paused, without saying why.</P>
+          <Text style={st.section}>Delete my account and data</Text>
+          <P>
+            This deletes your account, your safety check-in, your private notes, your ratings and any saved phone number.
+            {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations are paused, without saying why.` : ''} This can{'\u2019'}t be undone.
+          </P>
           {confirm ? (
             <>
-              <Button kind="primary" label={busy ? 'Deleting\u2026' : 'Yes, leave and delete my data'} disabled={busy} onPress={leave} />
+              <Button kind="primary" label={busy ? 'Deleting\u2026' : 'Yes, delete my account and data'} disabled={busy} onPress={leave} />
               <Button kind="link" label="Cancel" onPress={() => setConfirm(false)} />
             </>
           ) : (
-            <Button kind="secondary" label="Leave this couple" onPress={() => setConfirm(true)} />
+            <Button kind="secondary" label={inCouple ? 'Leave and delete my account' : 'Delete my account'} onPress={() => setConfirm(true)} />
           )}
           {err ? <Text style={st.error}>{err}</Text> : null}
         </>

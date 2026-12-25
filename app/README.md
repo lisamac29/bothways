@@ -71,6 +71,7 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 - Clients can't write the server-owned parts of the shared state (`code`, `joined`, `names`, `checkinDone`, `jointLocked`). `update_state()` copies them back from the database, and refuses all joint updates until both check-ins are done and nothing is flagged.
 - Shared updates use a version number, so two phones tapping at once can't overwrite each other.
 - `leave_couple()` deletes the person's check-in and notes, and locks the couple for the partner who remains.
+- `delete_my_account()` runs `leave_couple()` and then deletes the sign-in record itself, so nothing about the person is kept. It backs "Delete my account" under Support and settings, which the App Store requires for any app that creates accounts, guest accounts included.
 
 ## Tests
 
