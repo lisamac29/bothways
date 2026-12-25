@@ -86,12 +86,34 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 - `leave_couple()` deletes the person's check-in and notes, and locks the couple for the partner who remains.
 - `delete_my_account()` runs `leave_couple()` and then deletes the sign-in record itself, so nothing about the person is kept. It backs "Delete my account" under Support and settings, which the App Store requires for any app that creates accounts, guest accounts included.
 
+## Payments (off until switched on)
+
+The first conversation is free. After that a couple needs a **pass**: one payment by either partner, covering both for 12 months, with no auto-renewal. The private check-in, support lines and account deletion are never behind it.
+
+- **Web:** Stripe Checkout, through two edge functions in `supabase/functions/`. `create-checkout` opens the payment page, and `stripe-webhook` records the payment. No Stripe key is ever in this repo or the app.
+- **iPhone and Android:** not built. The stores need their own in-app purchase, so the phone apps don't offer the web payment page or mention it.
+- **Price:** `billing_config` in the database. The app shows it and Checkout charges it, so they can't differ.
+- **Rule:** `update_state()` counts conversations as they start and refuses the next one without a pass. A conversation under way is never interrupted.
+- **Privacy:** the app's roles can't read `payments` at all. `my_pass()` gives both partners the same answer and doesn't say who paid. Checkout refuses a locked couple with the same message as any other refusal. Stripe gets a random payment id, never names or anything about a check-in.
+- **Deletion:** the payment row stays for tax records with its links to the person and couple removed.
+
+Turn it on in **test mode**:
+
+1. Apply `supabase/migrations/0002_payments.sql`, then `npx supabase functions deploy create-checkout stripe-webhook`.
+2. In a Stripe sandbox, add a webhook endpoint at `https://<project>.supabase.co/functions/v1/stripe-webhook` for `checkout.session.completed` and `charge.refunded`.
+3. In Supabase, under Edge Functions > Secrets, add `STRIPE_SECRET_KEY` (starts `sk_test_`) and `STRIPE_WEBHOOK_SECRET` (starts `whsec_`).
+4. Run `update billing_config set enabled = true, web_url = 'https://<where the web app lives>';`
+5. Pay with card `4242 4242 4242 4242`, any future expiry and any CVC.
+
+Live keys are refused until `billing_config.livemode` is also set to true. Test passes stop counting at that point.
+
 ## Tests
 
 ```sh
 node e2e/live-two-partner.js   # after `npx expo export --platform web`: two partners on the LIVE database, 45 checks
-npm test            # conversation logic (turn order, timeouts, locks, no private fields in shared state)
+npm test            # conversation logic, and the payment functions with Stripe and the database faked
 npm run typecheck
+npm run typecheck:functions   # the edge functions, needs Deno
 PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on a local Postgres
 ```
 
@@ -103,7 +125,9 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 - `src/flow/logic.ts`: the conversation rules as pure functions, shared by both backends.
 - `src/backend/`: `demo.ts` (one phone, in memory) and `supabase.ts` (two phones, live sync).
 - `src/screens/Flow.tsx`: all screens.
-- `supabase/migrations/0001_init.sql`: tables, row-level security and server functions.
+- `src/screens/Pass.tsx`: the price, buying a pass, and when it ends.
+- `supabase/migrations/`: `0001_init.sql` has the tables, row-level security and server functions. `0002_payments.sql` adds passes.
+- `supabase/functions/`: Stripe Checkout and its webhook.
 
 ## Before real users
 

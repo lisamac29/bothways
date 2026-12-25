@@ -31,7 +31,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/flow/*.test.ts",
+    "typecheck:functions": "deno check --no-config --node-modules-dir=none supabase/functions/*/index.ts",
+    "test": "node --import tsx --test src/flow/*.test.ts supabase/functions/_shared/*.test.ts",
     "export:web": "EXPO_PUBLIC_MODE=demo expo export --platform web",
     "start:demo": "EXPO_PUBLIC_MODE=demo expo start",
     "export:web:live": "expo export --platform web"

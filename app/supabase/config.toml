@@ -1,0 +1,7 @@
+# Both functions check the caller themselves: create-checkout asks Supabase Auth
+# who the token belongs to, and stripe-webhook verifies Stripe's signature.
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

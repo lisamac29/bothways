@@ -14,7 +14,7 @@ import {
   type Action, type Debrief, type Prep, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, reduce,
 } from '../flow/logic';
-import type { Backend, PhoneAuth, Snapshot } from './types';
+import { type Backend, type PassInfo, type PhoneAuth, type Snapshot, PassRequired } from './types';
 
 const FRIENDLY: Record<string, string> = {
   'code not found': 'That code doesn\u2019t match. Check your partner\u2019s screen.',
@@ -25,11 +25,14 @@ const FRIENDLY: Record<string, string> = {
   'Unsupported phone provider': 'Texted codes aren\u2019t switched on yet.',
   'already been registered': 'That number is already used by another Bothways account. Sign in with it instead.',
   'Signups not allowed for otp': 'No Bothways account uses that number yet.',
+  'payments unavailable': 'Payment isn\u2019t available right now. You haven\u2019t been charged.',
+  'pass already active': 'You two already have a pass. You haven\u2019t been charged again.',
   'For security purposes': 'Please wait a minute before asking for another code.',
 };
 
 function friendly(err: { message?: string } | null): Error {
   const msg = err?.message ?? 'Something went wrong';
+  if (msg.includes('pass required')) return new PassRequired();
   const key = Object.keys(FRIENDLY).find((k) => msg.includes(k));
   return new Error(key ? FRIENDLY[key] : 'Something went wrong. Please try again.');
 }
@@ -226,6 +229,20 @@ export class SupabaseBackend implements Backend {
       updated_at: new Date().toISOString(),
     });
     if (error) throw friendly(error);
+  }
+
+  async getPass(): Promise<PassInfo | null> {
+    const { data, error } = await this.db.rpc('my_pass');
+    return error ? null : (data as PassInfo);
+  }
+
+  async startCheckout() {
+    const { data, error } = await this.db.functions.invoke('create-checkout', { method: 'POST' });
+    if (error) {
+      const body = await (error.context as Response | undefined)?.json?.().catch(() => null);
+      throw friendly({ message: body?.error ?? 'payments unavailable' });
+    }
+    return (data as { url: string }).url;
   }
 
   /** Leave the couple and delete this account, including the sign-in record. */

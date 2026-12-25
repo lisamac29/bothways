@@ -7,7 +7,7 @@ import {
   type Action, type Pair, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, isFlagged, makeCode, reduce,
 } from '../flow/logic';
-import type { Backend, DemoControls, Snapshot } from './types';
+import { type Backend, type DemoControls, type PassInfo, type Snapshot, PassRequired } from './types';
 
 export class DemoBackend implements Backend, DemoControls {
   readonly kind = 'demo' as const;
@@ -16,6 +16,7 @@ export class DemoBackend implements Backend, DemoControls {
   private members: Pair<boolean> = { A: false, B: false };
   private priv: Pair<PrivateState> = { A: emptyPrivate(), B: emptyPrivate() };
   private flagged: Pair<boolean> = { A: false, B: false };
+  private passEndsAt: string | null = null;
   private listeners = new Set<() => void>();
   private snap: Snapshot = this.build();
 
@@ -87,6 +88,7 @@ export class DemoBackend implements Backend, DemoControls {
 
   async dispatch(action: Action) {
     if (!this.shared || !this.members[this.viewing]) return;
+    if (action.type === 'newTalk' && this.shared.phase === 'done' && !this.passEndsAt) throw new PassRequired();
     const next = reduce(this.shared, this.viewing, action);
     if (next !== this.shared) {
       this.shared = next;
@@ -100,7 +102,21 @@ export class DemoBackend implements Backend, DemoControls {
     this.emit();
   }
 
+  // Mirrors my_pass(): the first conversation is free, then the couple needs a pass.
+  async getPass(): Promise<PassInfo> {
+    const needed = this.shared?.phase === 'done' && !this.passEndsAt;
+    return { enabled: true, needed, endsAt: this.passEndsAt, amountCents: 7900, currency: 'aud', months: 12 };
+  }
+
+  async startCheckout() {
+    const end = new Date();
+    end.setMonth(end.getMonth() + 12);
+    this.passEndsAt = end.toISOString();
+    return null;
+  }
+
   async reset() {
+    this.passEndsAt = null;
     this.shared = null;
     this.members = { A: false, B: false };
     this.priv = { A: emptyPrivate(), B: emptyPrivate() };
