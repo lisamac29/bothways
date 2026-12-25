@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bothways: guided conversation prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>Bothways</strong>
+      <span class="muted">Guided conversation prototype · two phones, one talk</span>
+    </div>
+    <div class="controls">
+      <button class="ghost" data-global="sample">Fill sample answers</button>
+      <button class="ghost" data-global="reset">Reset demo</button>
+    </div>
+  </header>
+
+  <nav class="phone-tabs" aria-label="Choose a phone">
+    <button data-tab="A" class="active">Partner A's phone</button>
+    <button data-tab="B">Partner B's phone</button>
+  </nav>
+
+  <main class="stage">
+    <section class="device" data-device="A">
+      <h2 class="device-label">Partner A's phone</h2>
+      <div class="phone"><div class="screen" id="screen-A"></div></div>
+    </section>
+    <section class="device" data-device="B">
+      <h2 class="device-label">Partner B's phone</h2>
+      <div class="phone"><div class="screen" id="screen-B"></div></div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    Clickable prototype for design review only. Not therapy, not a validated screening tool, and not tested with couples.
+    Both phones run in this one page and share state, standing in for a real backend.
+  </footer>
+
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

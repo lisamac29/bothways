@@ -1,0 +1,58 @@
+# Builds the web version of the app (live database) and publishes it to GitHub Pages.
+# One-time setup in the repository: Settings > Pages > Source: GitHub Actions.
+name: Web version
+
+on:
+  push:
+    branches: [claude/project-thread-ibi1st, main]
+    paths: ['app/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Export the web app
+        run: npx expo export --platform web --output-dir dist
+        env:
+          CI: 1
+      - name: Keep it out of search engines, and serve deep links
+        run: |
+          sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' dist/index.html
+          printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
