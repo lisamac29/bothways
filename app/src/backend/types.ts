@@ -11,6 +11,8 @@ export type Snapshot = {
   phone: string | null;
   /** True once this account has agreed to the current consent wording (always true in demo mode). */
   consented: boolean;
+  /** True once there is an account on this device (one is only made after consent). */
+  signedIn: boolean;
 };
 
 /** Texted-code sign-in. Only the Supabase backend offers it. */

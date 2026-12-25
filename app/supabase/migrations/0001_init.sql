@@ -198,6 +198,11 @@ declare
   v_couple uuid := my_couple_id();
 begin
   if v_couple is null then raise exception 'not in a couple'; end if;
+  -- A flagged check-in can't be retaken: nobody can be pressured into changing
+  -- their answers to reopen joint conversations. Deleting the account still works.
+  if exists (select 1 from checkins where user_id = auth.uid() and flagged) then
+    raise exception 'check-in is final';
+  end if;
   delete from checkins where user_id = auth.uid();
   perform refresh_checkin_state(v_couple);
 end $$;

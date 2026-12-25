@@ -73,14 +73,17 @@ export type WhyKey = keyof typeof WHY;
 // ---------- Consent and privacy (DRAFT wording: for legal review before real users) ----------
 
 /** Bump this when the wording changes, so everyone is asked again. */
-export const CONSENT_VERSION = '2026-12-draft-1';
+export const CONSENT_VERSION = '2026-12-2';
 
+// Two ticks on the first screen. The second is the express consent to the
+// safety-check answers (sensitive information), and to the privacy policy.
 export const CONSENT_ITEMS = [
   { id: 'adult', text: 'I\u2019m 18 or older.' },
-  { id: 'notTherapy', text: 'I understand Bothways guides conversations between partners. It isn\u2019t counselling, therapy or a crisis service, and nobody monitors what we write.' },
-  { id: 'sensitive', text: 'I agree that Bothways may collect my answers to the private safety check, which can include sensitive information about my relationship and wellbeing. They are used only to decide whether joint conversations are offered, and my partner never sees them.' },
-  { id: 'policy', text: 'I\u2019ve read the privacy policy.' },
+  { id: 'sensitive', text: 'I agree to the privacy policy, and to Bothways keeping my private safety-check answers. My partner never sees them.' },
 ] as const;
+
+/** Shown under the ticks, not ticked. */
+export const CONSENT_NOTE = 'Bothways isn\u2019t counselling or a crisis service. In danger? Call 000.';
 
 export type ConsentId = (typeof CONSENT_ITEMS)[number]['id'];
 

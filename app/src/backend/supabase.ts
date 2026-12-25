@@ -45,7 +45,7 @@ export class SupabaseBackend implements Backend {
   private poll: ReturnType<typeof setInterval> | null = null;
   private lastFetch = 0;
   private listeners = new Set<() => void>();
-  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false };
+  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false, signedIn: false };
 
   constructor(url: string, anonKey: string) {
     this.db = createClient(url, anonKey, {
@@ -73,7 +73,7 @@ export class SupabaseBackend implements Backend {
       return;
     }
     this.userId = user.id;
-    this.set({ phone: user!.phone || null });
+    this.set({ phone: user.phone || null, signedIn: true });
     await Promise.all([this.loadMembership(), this.loadConsent()]);
     this.set({ loaded: true });
   }
@@ -92,7 +92,8 @@ export class SupabaseBackend implements Backend {
     }
     const { error } = await this.db.from('consents').upsert({ user_id: this.userId!, version, items, accepted_at: new Date().toISOString() });
     if (error) throw friendly(error);
-    this.set({ consented: version === CONSENT_VERSION });
+    // Set together, so the screen never sees "signed in but not consented" in between.
+    this.set({ consented: version === CONSENT_VERSION, signedIn: true });
   }
 
   private async loadMembership() {
@@ -182,6 +183,7 @@ export class SupabaseBackend implements Backend {
         this.version = 0;
         this.userId = user.id;
       }
+      this.set({ signedIn: true });
       this.set({ phone: user.phone || phone });
       await Promise.all([this.loadMembership(), this.loadConsent()]);
     },
@@ -255,7 +257,7 @@ export class SupabaseBackend implements Backend {
     this.live = false;
     this.coupleId = null;
     this.version = 0;
-    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false });
+    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false, signedIn: false });
     // The old session belongs to a deleted account: drop it and start a fresh guest one.
     await this.db.auth.signOut({ scope: 'local' }).catch(() => undefined);
     this.userId = null;

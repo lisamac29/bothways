@@ -38,7 +38,8 @@ type BtnKind = 'primary' | 'secondary' | 'link' | 'danger';
 export function Button({ label, onPress, kind = 'primary', disabled }: { label: string; onPress: () => void; kind?: BtnKind; disabled?: boolean }) {
   return (
     <Pressable
-      onPress={disabled ? undefined : onPress}
+      onPress={onPress}
+      disabled={!!disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [s.btn, s[`btn_${kind}`], disabled && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}

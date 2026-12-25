@@ -14,14 +14,13 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
 (async () => {
   const b = await chromium.launch();
   const errs=[];
+  // Consent is two ticks on the welcome and join screens, recorded when the person continues.
   const consent = async (p) => {
-    if (!(await p.getByText('Before you start').count())) return false;
-    for (const c of await p.getByRole('checkbox').all()) await c.click();
-    await p.getByRole('button', { name: 'Agree and continue' }).click(); await p.waitForTimeout(1500);
-    return true;
+    const open = p.getByRole('checkbox', { checked: false });
+    while (await open.count()) { await open.first().click(); await p.waitForTimeout(150); }
   };
-  const mk = async (url='/', agree=true) => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('https://www.google.com/**', r => r.fulfill({ contentType: 'text/html', body: '<title>weather today</title>search results' })); await p.goto('http://localhost:'+PORT+BASE+(url==='/'?'/':url)); await p.waitForTimeout(4000); if (agree) await consent(p); return p; };
-  const tap = async (p, t, opts={}) => { await p.getByRole('button', { name: t, exact: !!opts.exact }).first().click({ timeout: 15000 }); await p.waitForTimeout(opts.wait ?? 1200); };
+  const mk = async (url='/', agree=true) => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('https://www.google.com/**', r => r.fulfill({ contentType: 'text/html', body: '<title>weather today</title>search results' })); await p.goto('http://localhost:'+PORT+BASE+(url==='/'?'/':url)); await p.waitForTimeout(4000); return p; };
+  const tap = async (p, t, opts={}) => { if (t === 'Start a new couple' || t === 'Link our phones') await consent(p); await p.getByRole('button', { name: t, exact: !!opts.exact }).first().click({ timeout: 15000 }); await p.waitForTimeout(opts.wait ?? 1200); };
   const fill = (p, l, v) => p.getByLabel(l, { exact: false }).first().fill(v);
   const see = async (p, t, ms=12000) => { try { await p.getByText(t, { exact: false }).first().waitFor({ timeout: ms }); return true; } catch { return false; } };
   const answer = async (p, flagAfraid=false) => { for (let i=0;i<5;i++) await p.getByRole('button', { name: (flagAfraid && i===1) ? 'Yes' : 'No', exact: true }).nth(i).click(); await p.getByRole('button', { name: 'Yes', exact: true }).nth(5).click(); };
@@ -29,20 +28,21 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
 
   // ---------- Consent ----------
   const P0 = await mk('/', false);
-  ok('A new person sees the consent screen first', await see(P0, 'Before you start'));
-  ok('Exit button is on the consent screen', await P0.getByRole('button', { name: 'Quick exit' }).count() > 0);
+  ok('First screen asks for a name and two ticks, nothing more', await P0.getByRole('checkbox').count() === 2 && await see(P0, 'Start a new couple'));
+  ok('Exit button is on the first screen', await P0.getByRole('button', { name: 'Quick exit' }).count() > 0);
+  await fill(P0, 'Your first name', 'TestP0');
   const boxes = await P0.getByRole('checkbox').all();
-  for (const c of boxes.slice(0, -1)) await c.click();
-  await P0.getByRole('button', { name: 'Agree and continue' }).click(); await P0.waitForTimeout(1200);
-  ok('Cannot continue until every box is ticked', await see(P0, 'Before you start', 2000));
-  await tap(P0, 'Read the privacy policy');
+  await boxes[0].click();
+  ok('Cannot start until both boxes are ticked', await P0.getByRole('button', { name: 'Start a new couple' }).isDisabled());
+  await tap(P0, 'Privacy policy', { exact: true });
   ok('Privacy policy opens', await see(P0, 'Access, correction and complaints'));
-  await tap(P0, 'Back');
-  await boxes[boxes.length - 1].click();
-  await tap(P0, 'Agree and continue', { exact: true, wait: 2000 });
-  ok('After agreeing, the welcome screen shows', await see(P0, 'Start a new couple'));
+  await P0.getByRole('button', { name: 'Back', exact: true }).last().click(); await P0.waitForTimeout(800);
+  ok('Ticks are kept after reading the policy', (await P0.getByRole('checkbox', { checked: true }).count()) === 1);
+  await boxes[1].click();
+  await P0.getByRole('button', { name: 'Start a new couple' }).click(); await P0.waitForTimeout(2500);
+  ok('Agreeing and starting goes straight to the invite', await see(P0, 'Invite your partner'));
   await P0.reload(); await P0.waitForTimeout(4000);
-  ok('Consent is remembered after a reload', await see(P0, 'Start a new couple'));
+  ok('Consent is remembered after a reload', await see(P0, 'Invite your partner'));
 
   // ---------- Scenario 1: full conversation ----------
   const A = await mk();
@@ -64,7 +64,7 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   const C = await mk();
   await tap(C, 'I have a code'); await fill(C, 'Your first name', 'TestEve'); await fill(C, 'Code', code); await tap(C, 'Link our phones');
   ok('A third person cannot join a full couple', await see(C, 'already has two partners'));
-  await tap(A, 'Continue to private check-in'); await answer(A); await tap(A, 'Finish check-in');
+  await tap(A, 'Next: a private check-in'); await answer(A); await tap(A, 'Finish check-in');
   ok('A waits for B check-in', await see(A, 'finish their private check-in'));
   await answer(B); await tap(B, 'Finish check-in');
   ok('Both reach "What\'s the problem?"', await see(A, 'what’s the problem for you') && await see(B, 'what’s the problem for you'));
@@ -135,14 +135,12 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await A.getByRole('button',{name:'Support and settings'}).click(); await A.waitForTimeout(800);
   ok('Settings shows support lines', await see(A, '1800RESPECT'));
   await tap(A, 'Leave and delete my account'); await tap(A, 'Yes, delete my account and data', { wait: 3000 });
-  ok('After deleting, A is a new guest and is asked for consent again', await see(A, 'Before you start'));
-  await consent(A);
+  ok('After deleting, A is asked for consent again', await A.getByRole('checkbox').count() === 2);
   ok('A is back at the start after leaving', await see(A, 'Start a new couple'));
   ok('B sees joint conversations paused', await see(B, 'Joint conversations paused', 15000));
   
   await B.getByRole('button',{name:'Support and settings'}).click(); await B.waitForTimeout(800);
   await tap(B, 'Leave and delete my account'); await tap(B, 'Yes, delete my account and data', { wait: 3000 });
-  await consent(B);
   ok('B is back at the start after leaving', await see(B, 'Start a new couple'));
 
   // ---------- Scenario 2: safety flag ----------
@@ -150,9 +148,9 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await fill(A2, 'Your first name', 'TestSam2'); await tap(A2, 'Start a new couple');
   const code2 = (await A2.locator('text=/^[A-Z2-9]{6}$/').first().textContent()).trim();
   await tap(B2, 'I have a code'); await fill(B2, 'Your first name', 'TestAlex2'); await fill(B2, 'Code', code2); await tap(B2, 'Link our phones');
-  await tap(A2, 'Continue to private check-in'); await answer(A2); await tap(A2, 'Finish check-in');
+  await tap(A2, 'Next: a private check-in'); await answer(A2); await tap(A2, 'Finish check-in');
   await answer(B2, true); await tap(B2, 'Finish check-in');
-  ok('Flagged partner sees support lines and quick exit', await see(B2, 'Support for you') && await see(B2, 'Quick exit'));
+  ok('Flagged partner sees support lines and quick exit', await see(B2, 'Support for you') && await B2.getByRole('button', { name: 'Quick exit' }).count() > 0);
   ok('Other partner sees a neutral pause with no reason', await see(A2, 'Joint conversations paused', 15000));
   const a2 = await body(A2);
   ok('Other partner\'s screen does not mention fear or the answers', !/afraid|flag|answered|check-in result/i.test(a2));
@@ -163,8 +161,16 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   ok('Back does not return to Bothways', !B2.url().includes(BASE), B2.url());
   await B2.goto('http://localhost:'+PORT+BASE+'/'); await B2.waitForTimeout(4000);
   ok('Reopening the site returns to the same place', await see(B2, 'Support for you'));
-  await tap(B2, 'answered something by mistake'); await answer(B2); await tap(B2, 'Finish check-in');
-  ok('After a clear retake both continue', await see(A2, 'what’s the problem for you', 15000) && await see(B2, 'what’s the problem for you'));
+  ok('No retake is offered to the flagged partner', await B2.getByRole('button', { name: /mistake/ }).count() === 0);
+  const retake = await B2.evaluate(async () => {
+    const k = Object.keys(localStorage).find((x) => x.endsWith('-auth-token'));
+    const tok = JSON.parse(localStorage.getItem(k)).access_token;
+    const r = await fetch('https://pcuxfrosfaljaykngjkt.supabase.co/rest/v1/rpc/retake_checkin', { method: 'POST', headers: { apikey: 'sb_publishable_9K-194tj4G43QvBau6qhyA_J3R9x89o', Authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: '{}' });
+    return r.status + ' ' + (await r.text()).slice(0, 120);
+  });
+  ok('The database refuses a retake after a flag', /check-in is final/.test(retake), retake);
+  await A2.reload(); await A2.waitForTimeout(4000);
+  ok('The other partner stays paused', await see(A2, 'Joint conversations paused'));
   
   for (const p of [A2, B2, P0]) { await p.getByRole('button',{name:'Support and settings'}).click(); await p.waitForTimeout(800); await tap(p, /^(Leave and delete my account|Delete my account)$/); await tap(p, 'Yes, delete my account and data', { wait: 3000 }); }
 
