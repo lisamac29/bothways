@@ -1,7 +1,7 @@
 /* The couple's pass: what it costs, buying it, and when it ends.
  *
- * Nothing here says who paid. The safety check-in, support lines and account
- * deletion never lead here.
+ * Nothing here says who paid. Support lines, quick exit and account deletion
+ * never lead here.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Text } from 'react-native';
@@ -47,7 +47,7 @@ export function PriceLine() {
   return (
     <Small>
       Your first conversation is free. After that, {formatPrice(pass)} covers both of you for {lengthOf(pass)}, and it doesn{'\u2019'}t renew
-      by itself. The private check-in and support lines are always free.
+      by itself. Support lines are always free.
     </Small>
   );
 }
@@ -133,7 +133,7 @@ export function PassScreen({ onClose }: { onClose: () => void }) {
       <Bullets items={[
         'Covers both of you. Only one of you pays.',
         'Doesn\u2019t renew by itself, so there\u2019s nothing to cancel.',
-        'The private check-in and support lines are always free.',
+        'Support lines are always free.',
       ]} />
       {err ? <Text style={{ color: colors.danger, marginTop: 8 }}>{err}</Text> : null}
       <Button label={busy ? 'Opening\u2026' : `Get a pass for ${formatPrice(pass)}`} disabled={busy} onPress={buy} />

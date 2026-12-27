@@ -7,8 +7,6 @@ insert into auth.users values ('00000000-0000-0000-0000-00000000000d'), ('000000
 \set B '00000000-0000-0000-0000-00000000000b'
 \set D '00000000-0000-0000-0000-00000000000d'
 \set E '00000000-0000-0000-0000-00000000000e'
-\set CLEAR '{"hurt":"no","afraid":"no","threaten":"no","control":"no","pressure":"no","speak":"yes"}'
-\set FLAG '{"hurt":"no","afraid":"yes","threaten":"no","control":"no","pressure":"no","speak":"yes"}'
 create function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub', u, false) $$;
 -- Move the couple's shared state to a phase; returns 'ok', 'refused' or the error.
 create function pg_temp.go(p jsonb) returns text language plpgsql as $$
@@ -20,14 +18,13 @@ create function pg_temp.try_start(u uuid, live boolean) returns text language pl
 begin return 'ok:' || (public.start_payment(u, live)->>'id'); exception when others then return sqlerrm; end $$;
 create function pg_temp.pay(id uuid, sess text, pi text) returns boolean language sql as $$
   select public.complete_payment(id, sess, pi, false, 7900, 'aud') $$;
-grant execute on all functions in schema pg_temp to authenticated, service_role;
+grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
 set role authenticated;
 select pg_temp.as_user(:'A'); select public.create_couple('Sam', '{"phase":null}') is not null;
 select code from couples \gset
 select pg_temp.as_user(:'B'); select public.join_couple(:'code', 'Alex') is not null;
-select public.submit_checkin(:'CLEAR') = false;
-select pg_temp.as_user(:'A'); select public.submit_checkin(:'CLEAR') = false;
+select pg_temp.as_user(:'A');
 
 -- Switched off (the default): any number of conversations, and checkout refuses.
 select public.my_pass()->>'enabled' = 'false' as off_by_default;
@@ -54,6 +51,14 @@ do $$ begin perform public.start_payment(auth.uid(), false); raise exception 'sh
 do $$ begin perform public.complete_payment(gen_random_uuid(), 'x', 'x', false, 1, 'aud'); raise exception 'should fail'; exception when insufficient_privilege then null; end $$;
 do $$ begin perform public.refund_payment('x'); raise exception 'should fail'; exception when insufficient_privilege then null; end $$;
 do $$ begin perform public.couple_pass_ends(public.my_couple_id()); raise exception 'should fail'; exception when insufficient_privilege then null; end $$;
+
+-- Someone with no account yet can see the price, and nothing else.
+reset role; set role anon;
+select pg_temp.as_user('');
+select public.my_pass() @> '{"enabled":true,"needed":false,"endsAt":null,"amountCents":7900}' as price_before_signing_up;
+do $$ begin perform 1 from payments; raise exception 'should fail'; exception when insufficient_privilege then null; end $$;
+reset role; set role authenticated;
+select pg_temp.as_user(:'A');
 
 -- Checkout: a live key is refused in test mode, a test key works.
 reset role; set role service_role;
@@ -98,25 +103,26 @@ select couple_pass_ends(couple_id) is null as not_in_live from payments where id
 update billing_config set livemode = false;
 update payments set status = 'refunded' where id = :'id1';
 
--- Safety: a flagged check-in, an unfinished one and payments being off all look the same.
+-- Before a partner joins, there is nothing to pay for.
 set role authenticated;
-select pg_temp.as_user(:'A'); select public.my_pass() as before_lock \gset
-select pg_temp.as_user(:'B'); select public.submit_checkin(:'FLAG') = true;
-select public.my_pass()::text = :'before_lock' as flagged_sees_no_change;
-select pg_temp.as_user(:'A'); select public.my_pass()::text = :'before_lock' as partner_sees_no_change;
+select pg_temp.as_user(:'D'); select public.create_couple('Dee', '{"phase":null}') is not null;
 reset role; set role service_role;
-select pg_temp.try_start(:'A', false) = 'payments unavailable' as partner_refused, pg_temp.try_start(:'B', false) = 'payments unavailable' as flagged_refused;
-reset role; set role authenticated;
-select pg_temp.as_user(:'B'); select public.retake_checkin();
-reset role; set role service_role;
-select pg_temp.try_start(:'A', false) = 'payments unavailable' as unfinished_refused;
+select pg_temp.try_start(:'D', false) = 'payments unavailable' as not_joined_refused;
 
--- Deleting an account keeps the payment for tax records, with no link to the person.
-reset role; set role authenticated;
+-- When a partner leaves, the other can't start a talk or buy a pass for a couple that has ended.
+-- The payment stays for tax records, with no link to the person.
+reset role;
+update payments set status = 'paid' where id = :'id1';
+set role authenticated;
 select pg_temp.as_user(:'A'); select public.delete_my_account();
+select pg_temp.as_user(:'B');
+select public.update_state((select version from couples), (select state from couples) || '{"phase":null}') is null as ended_couple_closed;
 reset role;
 select count(*) = 1 as kept_unlinked from payments where id = :'id1' and user_id is null and couple_id is not null and amount_cents = 7900;
-set role authenticated; select pg_temp.as_user(:'B'); select public.delete_my_account();
+update payments set status = 'refunded' where id = :'id1';
+set role service_role;
+select pg_temp.try_start(:'B', false) = 'payments unavailable' as ended_couple_refused;
+reset role; set role authenticated; select pg_temp.as_user(:'B'); select public.delete_my_account();
 reset role;
 select count(*) = 2 as kept_without_couple from payments where user_id is null and couple_id is null;
 select 'ALL TESTS PASSED' as result;

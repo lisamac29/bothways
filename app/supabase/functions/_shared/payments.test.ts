@@ -13,7 +13,7 @@ test('Stripe is told the price and an opaque id, and nothing about the couple', 
   assert.equal(p.line_items[0].price_data.unit_amount, 7900);
   assert.deepEqual(p.metadata, { payment_id: 'pay-1' });
   assert.equal(p.success_url, 'https://app.example.com/?pass=success');
-  assert.doesNotMatch(JSON.stringify(p), /couple|partner|check-?in|safety|flag|lock/i);
+  assert.doesNotMatch(JSON.stringify(p), /couple|partner|topic|problem/i);
 });
 
 const checkout = (over: Partial<CheckoutDeps> = {}): CheckoutDeps => ({
@@ -39,7 +39,7 @@ test('checkout returns the payment page', async () => {
 test('every refusal and failure reads the same', async () => {
   const log = console.error;
   console.error = () => {};
-  const bodies = await Promise.all(['payments unavailable', 'No such key: sk_test_123', 'jointLocked'].map(async (m) => {
+  const bodies = await Promise.all(['payments unavailable', 'No such key: sk_test_123', 'connection refused'].map(async (m) => {
     const res = await handleCheckout(post({ Authorization: 'Bearer good' }), checkout({ startPayment: async () => { throw new Error(m); } }));
     return `${res.status} ${await res.text()}`;
   }));

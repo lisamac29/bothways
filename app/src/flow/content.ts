@@ -47,7 +47,7 @@ export const TIMEOUT_CHOICES = [20, 30, 60];
 // claims of endorsement, and no claims about the results of the original
 // studies until Bothways itself has been tested.
 export const WHY = {
-  link: 'Each partner uses their own phone so private steps (the safety check, prep and debrief) stay private.',
+  link: 'Each partner uses their own phone so private steps (prep and debrief) stay private.',
   safety: 'Couple exercises are generally not recommended where there is violence or fear. Each partner is screened privately before anything joint unlocks, and answers are never shown to the other partner.',
   problem: 'Inspired by John and Julie Gottman\'s research on complaints versus criticism: describe the situation and how it affects you, not your partner\'s character. Seeing both views side by side shows you are often describing the same problem from two angles.',
   topic: 'Couples usually do better starting with a small, everyday issue, so you can practise the skill before using it on harder topics.',
@@ -69,3 +69,53 @@ export const CREDITS =
   'Inspired by published research from John and Julie Gottman, Andrew Christensen and Neil Jacobson, Howard Markman and Scott Stanley, Marshall Rosenberg, and Sue Johnson. Bothways is independent and is not affiliated with or endorsed by them or their organisations.';
 
 export type WhyKey = keyof typeof WHY;
+
+// ---------- Consent and privacy (DRAFT wording: for legal review before real users) ----------
+
+/** Bump this when the wording changes, so everyone is asked again. */
+export const CONSENT_VERSION = '2026-12-3';
+
+// Two ticks on the first screen.
+export const CONSENT_ITEMS = [
+  { id: 'adult', text: 'I\u2019m 18 or older.' },
+  { id: 'policy', text: 'I agree to the privacy policy.' },
+] as const;
+
+/** Shown under the ticks, not ticked: who Bothways is not for, and where to get help. */
+export const CONSENT_NOTE = 'Bothways is for everyday disagreements. It isn\u2019t counselling or a crisis service. If you feel afraid of your partner, please talk to someone first: 1800RESPECT on 1800 737 732, or 000 in an emergency.';
+
+export type ConsentId = (typeof CONSENT_ITEMS)[number]['id'];
+
+/** Privacy policy, written against the Australian Privacy Principles. Square-bracketed items are for the operator to fill in. */
+export const PRIVACY: { h: string; p: string[] }[] = [
+  { h: 'Who we are', p: [
+    'Bothways is operated by [operator legal name and ABN]. You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that operator.',
+  ] },
+  { h: 'What we collect', p: [
+    'Your first name, and a code that links your account with your partner\u2019s.',
+    'What you write during a conversation. Some of it is shared with your partner: the problem as you see it, the topic, what you appreciate, your pattern and your agreed steps. Your private preparation notes and your debrief ratings are only for you.',
+    'If you choose to save your account, your mobile number.',
+    'Technical records needed to run the service, such as an account ID and the times you used it. We don\u2019t use advertising or tracking tools.',
+  ] },
+  { h: 'Why we collect it', p: [
+    'To run guided conversations between you and your partner, to let you sign in again, and to keep the service secure. We don\u2019t sell your information or use it for advertising.',
+  ] },
+  { h: 'Who can see it', p: [
+    'Your partner sees only the items listed above as shared. If you delete your account, your partner\u2019s app says that joint conversations have ended.',
+    'Our service providers store and process information for us: Supabase, on Amazon Web Services servers in Sydney, Australia, for the database, and Twilio, to send sign-in codes by text if you save your mobile number. Twilio may process your number outside Australia, including in the United States.',
+    'We may disclose information if the law requires it, or to lessen a serious threat to someone\u2019s life, health or safety.',
+  ] },
+  { h: 'How long we keep it', p: [
+    'Until you delete your account. You can do that at any time under Support and settings. It deletes your account and everything you entered. If you are in a couple, your partner keeps what was shared with them during conversations you had together, until they delete their own account.',
+  ] },
+  { h: 'Access, correction and complaints', p: [
+    'You can ask us for a copy of your information, or ask us to correct it, by contacting [privacy contact email]. We\u2019ll respond within 30 days.',
+    'If you\u2019re unhappy with how we handled your information, contact us first. If we don\u2019t resolve it, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au or on 1300 363 992.',
+  ] },
+  { h: 'Your safety', p: [
+    'Bothways isn\u2019t an emergency service. If you\u2019re in danger, call 000. The support lines under Support and settings are free and confidential.',
+  ] },
+  { h: 'Changes', p: [
+    'If we change this policy in a way that matters, we\u2019ll ask for your consent again in the app.',
+  ] },
+];

@@ -1,16 +1,15 @@
 -- Bothways: one pass per couple, bought by either partner.
 --
 -- The first conversation is free. After that a couple needs a pass to start
--- another one. The safety check-in, support lines and account deletion are
--- never behind the pass.
+-- another one. Support lines, quick exit and account deletion are never behind
+-- the pass.
 --
 -- Privacy model
 --   payments        No client access at all, not even for the payer. The app
 --                   only learns what my_pass() returns, which is the same for
---                   both partners and says nothing about who paid, or about
---                   either check-in.
---   Checkout can't be opened while joint conversations are closed, and the
---   refusal is worded the same whatever the reason.
+--                   both partners and says nothing about who paid.
+--   Checkout can't be opened until both partners have joined, or after one
+--   has left.
 --   When an account or couple is deleted, the payment row stays for tax
 --   records but loses its link to the person and the couple.
 --
@@ -90,11 +89,9 @@ declare
 begin
   select * into b from billing_config;
   select k.* into c from couples k join members m on m.couple_id = k.id where m.user_id = p_user;
-  -- One message for every refusal, so it can't hint at a check-in result.
+  -- Only for a couple who can talk now: both joined, and neither has left (jointLocked).
   if not b.enabled or b.web_url is null or b.livemode <> p_livemode or c.id is null
      or not coalesce((c.state->>'joined')::boolean, false)
-     or not coalesce((c.state#>>'{checkinDone,A}')::boolean, false)
-     or not coalesce((c.state#>>'{checkinDone,B}')::boolean, false)
      or coalesce((c.state->>'jointLocked')::boolean, true) then
     raise exception 'payments unavailable';
   end if;
@@ -155,11 +152,9 @@ declare
 begin
   if v_couple is null then raise exception 'not in a couple'; end if;
   select * into c from couples where id = v_couple for update;
-  -- Joint steps stay closed until both check-ins are done and nothing is flagged.
+  -- Joint steps open once both partners have joined, and close for good when one leaves.
   if c.version is distinct from p_expected_version
      or not coalesce((c.state->>'joined')::boolean, false)
-     or not coalesce((c.state#>>'{checkinDone,A}')::boolean, false)
-     or not coalesce((c.state#>>'{checkinDone,B}')::boolean, false)
      or coalesce((c.state->>'jointLocked')::boolean, true) then
     return null;
   end if;
@@ -186,6 +181,7 @@ end $$;
 revoke execute on function public.couple_pass_ends(uuid), public.my_pass(), public.start_payment(uuid, boolean),
   public.complete_payment(uuid, text, text, boolean, integer, text), public.refund_payment(text)
   from public, anon, authenticated;
-grant execute on function public.my_pass() to authenticated;
+-- People have no account until they agree to the first screen, and it shows the price.
+grant execute on function public.my_pass() to anon, authenticated;
 grant execute on function public.start_payment(uuid, boolean),
   public.complete_payment(uuid, text, text, boolean, integer, text), public.refund_payment(text) to service_role;

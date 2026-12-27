@@ -2,7 +2,7 @@
  * passed in so they can be tested without either.
  *
  * Stripe is only ever told an opaque payment id, the price and a plain product
- * name. Never send it names, couple ids, or anything about a check-in.
+ * name. Never send it names, couple ids, or anything a couple wrote.
  */
 export type StartedPayment = { id: string; amountCents: number; currency: string; months: number; webUrl: string };
 

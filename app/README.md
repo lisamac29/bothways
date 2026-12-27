@@ -7,7 +7,7 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 | Step | What happens | Inspired by |
 |---|---|---|
 | Link phones | One partner starts, then shares an invite link or a 6-letter code. | n/a |
-| Private check-in | Safety screen. Any concern routes that partner to support, and joint steps lock. | Standard practice of screening each partner separately |
+| Who it's for | No screening questions. The first screen says Bothways is for everyday disagreements and points anyone afraid of their partner to 1800RESPECT and 000. Support lines and a quick exit are on every screen. | Owner's decision (Dec 2026): a safe place to work through a conversation, not a screening tool |
 | What's the problem? | Each partner writes the problem as they see it. Harsh words like "always", "never" or "you're so…" get a one-tap gentler rewording. Then both views are shown side by side and they pick one to start with. | John and Julie Gottman: complaint versus criticism |
 | Private prep | What happened, how I felt, what matters to me, one specific request. These become a gentle opener. There's an optional private "worry underneath". | The Gottmans (gentle start-up), Marshall Rosenberg (observation, feeling, need, request), Sue Johnson (the softer worry) |
 | Appreciation | Each reads out one thing they value in the other. | Christensen and Jacobson (acceptance), the Gottmans (fondness and admiration) |
@@ -20,6 +20,18 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 
 Wording is Bothways' own. The app names researchers only in a neutral credit line ("Inspired by published research from…") with a no-affiliation statement. It uses no program names or trademarks, and makes no claim of endorsement or of the original studies' results.
 
+## Consent, privacy and quick exit
+
+- **Consent:** nobody gets an account until they tick two boxes on the first screen: 18 or older, and agreement
+  to the privacy policy. The agreement is saved in `consents`
+  with the wording version (`CONSENT_VERSION` in `src/flow/content.ts`), and it is deleted with the account.
+  Bump the version whenever the wording changes, and everyone is asked again.
+- **Privacy policy:** `PRIVACY` in `src/flow/content.ts`. **The wording is a draft for legal review**, and the
+  square-bracketed items (operator name, ABN, contact) must be filled in before real users.
+- **Quick exit:** a red Exit button sits on every screen. On the web, it replaces the tab with a weather search,
+  so Back doesn't return to Bothways. In the app, it shows a plain weather screen that stays up when the app is
+  reopened. Press and hold the temperature for 3 seconds to come back.
+
 ## Web version (for testers)
 
 The same app runs in a browser, on the live database. GitHub Actions builds it on every push
@@ -29,7 +41,7 @@ any phone or computer.
 
 - One-time setup: repository Settings > Pages > Source: **GitHub Actions**.
 - The address is unlisted and asks search engines not to index it, but it has no password:
-  anyone who has the link can open it. Share it only with testers until the safety check has
+  anyone who has the link can open it. (Previously: share only with testers until the safety check had
   had clinical review.
 - To change the address, set `EXPO_PUBLIC_WEB_URL` and `expo.experiments.baseUrl` in `app.json`.
 
@@ -80,21 +92,22 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 | Safety check-in answers and result | `checkins` | Only the person who answered |
 | Prep notes (facts, feelings, needs) and debrief ratings | `private_notes` | Only the owner |
 
-- The safety flag is decided **on the server** (`submit_checkin`). The other partner's phone only learns that joint conversations are locked, never who or why.
-- Clients can't write the server-owned parts of the shared state (`code`, `joined`, `names`, `checkinDone`, `jointLocked`). `update_state()` copies them back from the database, and refuses all joint updates until both check-ins are done and nothing is flagged.
+- The safety check-in was removed from the app in Dec 2026. Its table and functions (`checkins`, `submit_checkin`, `retake_checkin`) remain in the database unused, and a flagged check-in still can't be retaken.
+- Clients can't write the server-owned parts of the shared state (`code`, `joined`, `names`, `checkinDone`, `jointLocked`). `update_state()` copies them back from the database, and refuses all joint updates until both partners have joined, and after one has left.
 - Shared updates use a version number, so two phones tapping at once can't overwrite each other.
 - `leave_couple()` deletes the person's check-in and notes, and locks the couple for the partner who remains.
 - `delete_my_account()` runs `leave_couple()` and then deletes the sign-in record itself, so nothing about the person is kept. It backs "Delete my account" under Support and settings, which the App Store requires for any app that creates accounts, guest accounts included.
 
 ## Payments (off until switched on)
 
-The first conversation is free. After that a couple needs a **pass**: one payment by either partner, covering both for 12 months, with no auto-renewal. The private check-in, support lines and account deletion are never behind it.
+The first conversation is free. After that a couple needs a **pass**: one payment by either partner, covering both for 12 months, with no auto-renewal. Support lines, quick exit and account deletion are never behind it.
 
 - **Web:** Stripe Checkout, through two edge functions in `supabase/functions/`. `create-checkout` opens the payment page, and `stripe-webhook` records the payment. No Stripe key is ever in this repo or the app.
 - **iPhone and Android:** not built. The stores need their own in-app purchase, so the phone apps don't offer the web payment page or mention it.
 - **Price:** `billing_config` in the database. The app shows it and Checkout charges it, so they can't differ.
 - **Rule:** `update_state()` counts conversations as they start and refuses the next one without a pass. A conversation under way is never interrupted.
-- **Privacy:** the app's roles can't read `payments` at all. `my_pass()` gives both partners the same answer and doesn't say who paid. Checkout refuses a locked couple with the same message as any other refusal. Stripe gets a random payment id, never names or anything about a check-in.
+- **Privacy:** the app's roles can't read `payments` at all. `my_pass()` gives both partners the same answer and doesn't say who paid. Stripe gets a random payment id, never names or anything a couple wrote.
+- **When a partner leaves:** the pass ends with the couple, and no new one can be bought for it.
 - **Deletion:** the payment row stays for tax records with its links to the person and couple removed.
 
 Turn it on in **test mode**:
@@ -104,6 +117,8 @@ Turn it on in **test mode**:
 3. In Supabase, under Edge Functions > Secrets, add `STRIPE_SECRET_KEY` (starts `sk_test_`) and `STRIPE_WEBHOOK_SECRET` (starts `whsec_`).
 4. Run `update billing_config set enabled = true, web_url = 'https://<where the web app lives>';`
 5. Pay with card `4242 4242 4242 4242`, any future expiry and any CVC.
+
+Before real customers pay, add payments to the privacy policy (`PRIVACY` in `src/flow/content.ts`): Stripe as a provider, and the payment record kept after an account is deleted. Bump `CONSENT_VERSION` with it.
 
 Live keys are refused until `billing_config.livemode` is also set to true. Test passes stop counting at that point.
 
@@ -131,7 +146,7 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 
 ## Before real users
 
-- Replace the safety questions with a clinically reviewed screen, and add safety planning and a route to a real person.
+- Decide whether to bring back any screening. It was removed by the owner's decision; a clinician's view is still worth having.
 - Decide with a clinician what the locked partner sees; even a neutral message can signal a disclosure.
 - Replace anonymous sign-in, add a quick-exit that needs a passcode to reopen, and get a Privacy Act review of data retention.
 - Clocks: the timeout countdown uses each phone's own clock, so phones can disagree by a few seconds.

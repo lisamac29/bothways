@@ -3,7 +3,7 @@ import { Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Tex
 import { PassRequired, backend, useSnapshot } from '../backend';
 import { WEB_URL } from '../backend/config';
 import {
-  BIG_TOPICS_NOTE, CREDITS, RESOURCES, SAFETY_QUESTIONS, TIMEOUT_CHOICES, TOPICS, WHY, type SafetyAnswer,
+  BIG_TOPICS_NOTE, CREDITS, RESOURCES, TIMEOUT_CHOICES, TOPICS, WHY,
 } from '../flow/content';
 import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
@@ -11,6 +11,8 @@ import {
 } from '../flow/logic';
 import { PassLine, PassRecordNote, PassScreen, PriceLine, clearPassReturn, passReturn } from './Pass';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
+import { Consent, PrivacyPolicy, useConsent } from './Privacy';
+import { Cover, ExitTab, useCover } from './QuickExit';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
 } from '../ui/kit';
@@ -32,34 +34,38 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const snap = useSnapshot();
   const [joining, setJoining] = useState(!!inviteCode);
   const [inviteSeen, setInviteSeen] = useState(false);
-  const [quickExit, setQuickExit] = useState(false);
+  const { cover, exit, reopen } = useCover();
+  const [policy, setPolicy] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [phoneSignIn, setPhoneSignIn] = useState(false);
   const [settings, setSettings] = useState(false);
   const [passOpen, setPassOpen] = useState(() => passReturn() !== null);
 
-  if (!snap.loaded) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
-  if (quickExit) return <Decoy onBack={() => setQuickExit(false)} />;
+  if (cover) return <Cover onReopen={reopen} />;
+  if (!snap.loaded || cover === null) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
+  const page = (children: React.ReactNode) => (
+    <View style={{ flex: 1 }}>
+      <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ExitTab onExit={exit} />
+    </View>
+  );
+  if (policy) return page(<PrivacyPolicy onBack={() => setPolicy(false)} />);
+  if (!snap.consented && snap.signedIn) return page(<Consent />);
   if (settings) {
-    return (
-      <ScrollView style={st.screen} contentContainerStyle={st.content}>
+    return page(
         <Settings
           inCouple={!!snap.shared && !!snap.role}
           partner={snap.shared && snap.role ? snap.shared.names[other(snap.role)] || 'your partner' : 'your partner'}
           onClose={() => setSettings(false)}
           onLeft={() => { setSettings(false); setJoining(false); setInviteSeen(false); setPhoneSignIn(false); }}
-        />
-      </ScrollView>
+          onPolicy={() => setPolicy(true)}
+        />,
     );
   }
 
-  // Never in front of support or the locked screen: those stay as they are for everyone.
-  if (passOpen && snap.shared && snap.role && !snap.shared.jointLocked && snap.priv.safetyResult === 'clear') {
-    return (
-      <ScrollView style={st.screen} contentContainerStyle={st.content}>
-        <PassScreen onClose={() => { clearPassReturn(); setPassOpen(false); }} />
-      </ScrollView>
-    );
+  // Not once a partner has left: there is nothing to buy a pass for.
+  if (passOpen && snap.shared?.joined && snap.role && !snap.shared.jointLocked) {
+    return page(<PassScreen onClose={() => { clearPassReturn(); setPassOpen(false); }} />);
   }
 
   const name = screenFor(snap.shared, snap.priv, snap.role, { inviteSeen, joining });
@@ -82,11 +88,8 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
       act: (a) => run(backend.dispatch(a), (e) => (e instanceof PassRequired ? setPassOpen(true) : console.warn(e))),
       pause: inSession ? () => setPauseOpen(true) : undefined,
     };
-    const exit = () => setQuickExit(true);
     const screens: Record<string, () => React.ReactNode> = {
       invite: () => <Invite c={ctx} onNext={() => setInviteSeen(true)} />,
-      safety: () => <Safety c={ctx} onExit={exit} />,
-      support: () => <Support c={ctx} onExit={exit} />,
       locked: () => <Locked c={ctx} />,
       waitPartner: () => <WaitPartner c={ctx} />,
       problem: () => <Problem c={ctx} />,
@@ -109,7 +112,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   }
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {body}
         <Pressable accessibilityRole="button" onPress={() => setSettings(true)} style={{ marginTop: 28, alignSelf: 'center' }}>
@@ -121,7 +124,8 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
         onClose={() => setPauseOpen(false)}
         onPick={(m) => { setPauseOpen(false); run(backend.dispatch({ type: 'startTimeout', minutes: m })); }}
       />
-    </>
+      <ExitTab onExit={exit} />
+    </View>
   );
 }
 
@@ -138,9 +142,17 @@ function PhoneSignIn({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** Records consent first if this person hasn't agreed yet, then runs the step. */
+function withConsent(consent: ReturnType<typeof useConsent>, step: () => Promise<void>) {
+  return backend.getSnapshot().consented ? step() : consent.accept().then(step);
+}
+
 function Welcome({ onJoin, onPhone }: { onJoin: () => void; onPhone: () => void }) {
+  const snap = useSnapshot();
+  const consent = useConsent();
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
+  const ready = snap.consented || consent.ok;
   return (
     <>
       <Header title="Bothways" />
@@ -148,28 +160,31 @@ function Welcome({ onJoin, onPhone }: { onJoin: () => void; onPhone: () => void 
       <P style={{ color: colors.muted }}>A guided conversation for two people, each on their own phone.</P>
       <PriceLine />
       <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Sam" />
-      <Button label="Start a new couple" onPress={() => run(backend.createCouple(name), (e) => setErr(e.message))} />
+      {snap.consented ? null : consent.block}
+      <Button label="Start a new couple" disabled={!ready} onPress={() => run(withConsent(consent, () => backend.createCouple(name)), (e) => setErr(e.message))} />
       <Button kind="secondary" label="I have a code from my partner" onPress={onJoin} />
-      {backend.phoneAuth ? <Button kind="link" label="Already saved your account? Sign in with your phone" onPress={onPhone} /> : null}
       {err ? <Text style={st.error}>{err}</Text> : null}
-      <Why k="link" />
-      <Small style={{ marginTop: 24 }}>{CREDITS}</Small>
+      {backend.phoneAuth ? <Button kind="link" label="Saved your account? Sign in with your phone" onPress={onPhone} /> : null}
     </>
   );
 }
 
 function Join({ onBack, initialCode }: { onBack: () => void; initialCode?: string }) {
+  const snap = useSnapshot();
+  const consent = useConsent();
+  const ready = snap.consented || consent.ok;
   const [name, setName] = useState('');
   const [code, setCode] = useState(initialCode ?? '');
   const [err, setErr] = useState('');
   return (
     <>
-      <Header title="Join your partner" step="Step 1 of 6" />
-      <P>{initialCode ? 'Your partner invited you. Add your name to link your phones.' : 'Enter the 6-letter code from your partner\u2019s phone.'}</P>
+      <Header title="Join your partner" />
+      <P>{initialCode ? 'Your partner invited you. Add your name to start.' : 'Enter the 6-letter code from your partner\u2019s phone.'}</P>
       <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Alex" />
       <Field label="Code" value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="ABC234" autoCapitalize="characters" />
+      {snap.consented ? null : consent.block}
       {err ? <Text style={st.error}>{err}</Text> : null}
-      <Button label="Link our phones" onPress={() => run(backend.joinCouple(code, name), (e) => setErr(e.message))} />
+      <Button label="Link our phones" disabled={!ready} onPress={() => run(withConsent(consent, () => backend.joinCouple(code, name)), (e) => setErr(e.message))} />
       <Button kind="secondary" label="Back" onPress={onBack} />
     </>
   );
@@ -207,69 +222,14 @@ function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
   const [err, setErr] = useState('');
   return (
     <>
-      <Header title="Invite your partner" step="Step 1 of 6" who={c.me} />
-      <P>Send your partner an invite, or ask them to download Bothways and enter this code:</P>
+      <Header title="Invite your partner" who={c.me} />
+      <P>Send them an invite, or give them this code:</P>
       <Text style={st.code} selectable>{c.sh.code}</Text>
       {!c.sh.joined ? (
         <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setErr), () => setErr('Sharing isn\u2019t available here. Tell your partner the code instead.'))} />
       ) : null}
       {err ? <Small>{err}</Small> : null}
-      {c.sh.joined
-        ? <P style={st.ok}>{c.them} has joined.</P>
-        : <Small>You can start your private check-in while you wait.</Small>}
-      <Button label="Continue to private check-in" onPress={onNext} />
-      <SavePhoneCard />
-      <Why k="link" />
-    </>
-  );
-}
-
-// ---------- safety ----------
-
-function QuickExit({ onExit }: { onExit: () => void }) {
-  return <Button kind="danger" label="Quick exit" onPress={onExit} />;
-}
-
-function Safety({ c, onExit }: { c: Ctx; onExit: () => void }) {
-  const [answers, setAnswers] = useState<Record<string, SafetyAnswer>>({});
-  const [busy, setBusy] = useState(false);
-  const done = SAFETY_QUESTIONS.every((q) => answers[q.id]);
-  const opts: [SafetyAnswer, string][] = [['yes', 'Yes'], ['no', 'No'], ['skip', 'Prefer not to say']];
-  return (
-    <>
-      <QuickExit onExit={onExit} />
-      <Header title="Private check-in" step="Step 2 of 6" who={c.me} />
-      <Banner>Only you will see these answers. Your partner is never told what you said.</Banner>
-      {SAFETY_QUESTIONS.map((q, i) => (
-        <View key={q.id} style={st.q}>
-          <Text style={kit.small}>{i + 1}. {q.text}</Text>
-          <Row style={{ marginTop: 8 }}>
-            {opts.map(([v, label]) => (
-              <Chip key={v} label={label} selected={answers[q.id] === v} onPress={() => setAnswers({ ...answers, [q.id]: v })} />
-            ))}
-          </Row>
-        </View>
-      ))}
-      <Button
-        label="Finish check-in"
-        disabled={!done || busy}
-        onPress={() => { setBusy(true); run(backend.submitCheckin(answers).finally(() => setBusy(false))); }}
-      />
-      <Why k="safety" />
-    </>
-  );
-}
-
-function Support({ c, onExit }: { c: Ctx; onExit: () => void }) {
-  return (
-    <>
-      <QuickExit onExit={onExit} />
-      <Header title="Support for you" who={c.me} />
-      <P>Thank you for answering honestly. Based on what you shared, a guided conversation through an app isn{'\u2019'}t the right tool right now. You deserve support from a real person.</P>
-      <ResourceList />
-      <Banner>Your partner will not see your answers. Their phone will only say that joint conversations aren{'\u2019'}t available.</Banner>
-      <Button kind="secondary" label="I answered something by mistake" onPress={() => run(backend.retakeCheckin())} />
-      <Why k="safety" />
+      <Waiting text="Waiting for your partner to join. You'll both start as soon as they do." />
     </>
   );
 }
@@ -292,7 +252,7 @@ function ResourceList() {
   );
 }
 
-function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; partner: string; onClose: () => void; onLeft: () => void }) {
+function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: boolean; partner: string; onClose: () => void; onLeft: () => void; onPolicy: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -308,12 +268,15 @@ function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; p
       <Text style={st.section}>Support lines</Text>
       <ResourceList />
       <SavePhoneCard />
+      <Text style={st.section}>Privacy</Text>
+      <Button kind="link" label="Read the privacy policy" onPress={onPolicy} />
+      <Small>Quick exit: the red Exit button on every screen hides Bothways at once. In the app it shows a weather screen; press and hold the temperature for 3 seconds to come back.</Small>
       {backend.kind === 'supabase' ? (
         <>
           <Text style={st.section}>Delete my account and data</Text>
           <P>
-            This deletes your account, your safety check-in, your private notes, your ratings and any saved phone number.
-            {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations are paused, without saying why.` : ''} This can{'\u2019'}t be undone.
+            This deletes your account, your private notes, your ratings and any saved phone number.
+            {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations have ended.` : ''} This can{'\u2019'}t be undone.
           </P>
           <PassRecordNote />
           {confirm ? (
@@ -335,22 +298,10 @@ function Settings({ inCouple, partner, onClose, onLeft }: { inCouple: boolean; p
 function Locked({ c }: { c: Ctx }) {
   return (
     <>
-      <Header title="Joint conversations paused" who={c.me} />
-      <P>Guided conversations aren{'\u2019'}t available for your couple right now.</P>
-      <P>You can still use the solo skills in the app, or talk with a counsellor. Support lines are listed under Support and settings below.</P>
+      <Header title="Joint conversations have ended" who={c.me} />
+      <P>Your partner is no longer linked with you on Bothways. To start again, delete your account under Support and settings, then create a new couple.</P>
+      <P>If you{'\u2019'}d like to talk things through, a counsellor can help. Support lines are listed under Support and settings below.</P>
     </>
-  );
-}
-
-function Decoy({ onBack }: { onBack: () => void }) {
-  return (
-    <View style={[st.screen, { alignItems: 'center', paddingTop: 100, paddingHorizontal: 24 }]}>
-      <Text style={{ fontSize: 20, fontWeight: '600' }}>Weather</Text>
-      <Text style={{ fontSize: 72, fontWeight: '300' }}>22{'\u00b0'}</Text>
-      <P>Partly cloudy</P>
-      <Small style={{ textAlign: 'center' }}>(Quick exit: a real release would close to a neutral screen and need a passcode to reopen.)</Small>
-      <Button kind="link" label="Back to Bothways" onPress={onBack} />
-    </View>
   );
 }
 
@@ -358,14 +309,12 @@ function WaitPartner({ c }: { c: Ctx }) {
   const [note, setNote] = useState('');
   return (
     <>
-      <Header title="Almost there" step="Step 2 of 6" who={c.me} />
-      <P style={st.ok}>Your check-in is done.</P>
+      <Header title="Almost there" who={c.me} />
       <Waiting text={!c.sh.joined
         ? `Waiting for your partner to join with code ${c.sh.code}.`
-        : `Waiting for ${c.them} to finish their private check-in.`} />
+        : `Waiting for ${c.them}.`} />
       {!c.sh.joined ? <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setNote), () => setNote('Sharing isn\u2019t available here. Tell your partner the code instead.'))} /> : null}
       {note ? <Small>{note}</Small> : null}
-      <SavePhoneCard />
     </>
   );
 }

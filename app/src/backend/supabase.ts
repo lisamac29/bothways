@@ -9,7 +9,7 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
-import type { SafetyAnswer } from '../flow/content';
+import { CONSENT_VERSION, type SafetyAnswer } from '../flow/content';
 import {
   type Action, type Debrief, type Prep, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, reduce,
@@ -48,7 +48,7 @@ export class SupabaseBackend implements Backend {
   private poll: ReturnType<typeof setInterval> | null = null;
   private lastFetch = 0;
   private listeners = new Set<() => void>();
-  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null };
+  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false, signedIn: false };
 
   constructor(url: string, anonKey: string) {
     this.db = createClient(url, anonKey, {
@@ -69,17 +69,34 @@ export class SupabaseBackend implements Backend {
 
   private async init() {
     const { data } = await this.db.auth.getSession();
-    let user = data.session?.user ?? null;
+    const user = data.session?.user ?? null;
     if (!user) {
-      // Anonymous accounts for the prototype. Swap for email or phone sign-in before launch.
-      const res = await this.db.auth.signInAnonymously();
-      if (res.error) throw res.error;
-      user = res.data.user;
+      // No account until the person agrees to the consent screen (see acceptConsent).
+      this.set({ loaded: true, consented: false });
+      return;
     }
-    this.userId = user!.id;
-    this.set({ phone: user!.phone || null });
-    await this.loadMembership();
+    this.userId = user.id;
+    this.set({ phone: user.phone || null, signedIn: true });
+    await Promise.all([this.loadMembership(), this.loadConsent()]);
     this.set({ loaded: true });
+  }
+
+  private async loadConsent() {
+    const { data } = await this.db.from('consents').select('version').eq('user_id', this.userId!).maybeSingle();
+    this.set({ consented: data?.version === CONSENT_VERSION });
+  }
+
+  async acceptConsent(version: string, items: string[]) {
+    if (!this.userId) {
+      // Guest account, created only once the person has agreed.
+      const res = await this.db.auth.signInAnonymously();
+      if (res.error || !res.data.user) throw friendly(res.error);
+      this.userId = res.data.user.id;
+    }
+    const { error } = await this.db.from('consents').upsert({ user_id: this.userId!, version, items, accepted_at: new Date().toISOString() });
+    if (error) throw friendly(error);
+    // Set together, so the screen never sees "signed in but not consented" in between.
+    this.set({ consented: version === CONSENT_VERSION, signedIn: true });
   }
 
   private async loadMembership() {
@@ -169,8 +186,9 @@ export class SupabaseBackend implements Backend {
         this.version = 0;
         this.userId = user.id;
       }
+      this.set({ signedIn: true });
       this.set({ phone: user.phone || phone });
-      await this.loadMembership();
+      await Promise.all([this.loadMembership(), this.loadConsent()]);
     },
   };
 
@@ -256,7 +274,7 @@ export class SupabaseBackend implements Backend {
     this.live = false;
     this.coupleId = null;
     this.version = 0;
-    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null });
+    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false, signedIn: false });
     // The old session belongs to a deleted account: drop it and start a fresh guest one.
     await this.db.auth.signOut({ scope: 'local' }).catch(() => undefined);
     this.userId = null;

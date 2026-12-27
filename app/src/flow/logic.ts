@@ -211,8 +211,8 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
   const speaker = speakerOf(s);
   const both = (p: Pair<boolean>) => p.A && p.B;
 
-  // Nothing joint happens while either check-in is unfinished or the couple is locked.
-  const jointOpen = s.joined && both(s.checkinDone) && !s.jointLocked;
+  // Nothing joint happens until both partners have joined, or once the couple is locked (a partner left).
+  const jointOpen = s.joined && !s.jointLocked;
   if (!jointOpen) return s;
   // While paused, only timeout actions are allowed.
   if (s.timeout && !['backFromTimeout', 'skipTimer'].includes(a.type)) return s;
@@ -338,7 +338,7 @@ export function reduce(s: SharedState, role: Role, a: Action, now = Date.now()):
 }
 
 export type Screen =
-  | 'welcome' | 'join' | 'invite' | 'safety' | 'support' | 'locked' | 'waitPartner'
+  | 'welcome' | 'join' | 'invite' | 'locked' | 'waitPartner'
   | 'problem' | 'waitProblem' | 'topic' | 'waitTopic' | 'acceptTopic' | 'prep' | 'waitPrep' | 'ready'
   | 'timeout' | 'appreciate' | 'floor' | 'pattern' | 'agree' | 'debrief' | 'summary';
 
@@ -352,11 +352,8 @@ export function screenFor(
   if (!shared || !role) return ui.joining ? 'join' : 'welcome';
   const me = role;
   const them = other(role);
-  if (role === 'A' && !ui.inviteSeen && !shared.checkinDone.A) return 'invite';
-  if (!priv.safetyResult) return 'safety';
-  if (priv.safetyResult === 'flag') return 'support';
   if (shared.jointLocked) return 'locked';
-  if (!shared.joined || !shared.checkinDone[them]) return 'waitPartner';
+  if (!shared.joined) return role === 'A' ? 'invite' : 'waitPartner';
   if (!shared.topic.text) {
     if (!shared.problemDone[me]) return 'problem';
     if (!shared.problemDone[them]) return 'waitProblem';

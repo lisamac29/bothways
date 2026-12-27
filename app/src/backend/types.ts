@@ -9,6 +9,10 @@ export type Snapshot = {
   priv: PrivateState;
   /** Supabase only: the verified phone on this account, if any. */
   phone: string | null;
+  /** True once this account has agreed to the current consent wording (always true in demo mode). */
+  consented: boolean;
+  /** True once there is an account on this device (one is only made after consent). */
+  signedIn: boolean;
 };
 
 /** Texted-code sign-in. Only the Supabase backend offers it. */
@@ -51,6 +55,8 @@ export interface Backend {
   getPass(): Promise<PassInfo | null>;
   /** Returns the payment page to open, or null when there is nothing to pay (demo). */
   startCheckout(): Promise<string | null>;
+  /** Record that this account agreed to the consent items, at this wording version. */
+  acceptConsent(version: string, items: string[]): Promise<void>;
   /** Leave the couple on this device and start again. */
   reset(): Promise<void>;
 }

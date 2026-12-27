@@ -198,6 +198,11 @@ declare
   v_couple uuid := my_couple_id();
 begin
   if v_couple is null then raise exception 'not in a couple'; end if;
+  -- A flagged check-in can't be retaken: nobody can be pressured into changing
+  -- their answers to reopen joint conversations. Deleting the account still works.
+  if exists (select 1 from checkins where user_id = auth.uid() and flagged) then
+    raise exception 'check-in is final';
+  end if;
   delete from checkins where user_id = auth.uid();
   perform refresh_checkin_state(v_couple);
 end $$;
@@ -222,10 +227,8 @@ begin
          updated_at = now()
    where c.id = v_couple
      and c.version = p_expected_version
-     -- Joint steps stay closed until both check-ins are done and nothing is flagged.
+     -- Joint steps open once both partners have joined, and close for good when one leaves.
      and (c.state->>'joined')::boolean
-     and (c.state#>>'{checkinDone,A}')::boolean
-     and (c.state#>>'{checkinDone,B}')::boolean
      and not (c.state->>'jointLocked')::boolean
   returning c.version into v_version;
   return v_version;
@@ -248,6 +251,18 @@ begin
     update couples set state = jsonb_set(state, '{jointLocked}', 'true'), version = version + 1 where id = v_couple;
   end if;
 end $$;
+
+-- Consent records: one per account, for the current wording version. Deleted with the account.
+create table public.consents (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  version text not null,
+  items text[] not null,
+  accepted_at timestamptz not null default now()
+);
+alter table public.consents enable row level security;
+create policy consents_own_read on public.consents for select to authenticated using (user_id = (select auth.uid()));
+create policy consents_own_insert on public.consents for insert to authenticated with check (user_id = (select auth.uid()));
+create policy consents_own_update on public.consents for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Full account deletion (Apple 5.1.1(v) and APP 11.2): leave the couple, then
 -- delete the sign-in record itself. Works whether or not the person is in a couple.
