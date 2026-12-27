@@ -67,8 +67,8 @@ export function PassRecordNote() {
   if (!pass?.enabled) return null;
   return (
     <Small>
-      If you bought a pass, we keep the amount and date without your name, because tax law requires it. Stripe, which takes the payment,
-      keeps its own receipt.
+      If you bought a pass, we keep a payment record because the law requires it: the amount, the date and Stripe{'\u2019'}s reference number,
+      without your name. Stripe, which takes the payment, keeps your payment details.
     </Small>
   );
 }

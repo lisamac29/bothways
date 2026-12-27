@@ -73,7 +73,7 @@ export type WhyKey = keyof typeof WHY;
 // ---------- Consent and privacy (DRAFT wording: for legal review before real users) ----------
 
 /** Bump this when the wording changes, so everyone is asked again. */
-export const CONSENT_VERSION = '2026-12-3';
+export const CONSENT_VERSION = '2026-12-payments';
 
 // Two ticks on the first screen.
 export const CONSENT_ITEMS = [
@@ -95,18 +95,22 @@ export const PRIVACY: { h: string; p: string[] }[] = [
     'Your first name, and a code that links your account with your partner\u2019s.',
     'What you write during a conversation. Some of it is shared with your partner: the problem as you see it, the topic, what you appreciate, your pattern and your agreed steps. Your private preparation notes and your debrief ratings are only for you.',
     'If you choose to save your account, your mobile number.',
+    'If you buy a pass, a payment record: the amount, the date, when the pass ends, and a reference number from Stripe, our payment provider. You give your card and contact details to Stripe on its own page. We never see your full card number, but we can see the name and email address you give Stripe.',
     'Technical records needed to run the service, such as an account ID and the times you used it. We don\u2019t use advertising or tracking tools.',
   ] },
   { h: 'Why we collect it', p: [
-    'To run guided conversations between you and your partner, to let you sign in again, and to keep the service secure. We don\u2019t sell your information or use it for advertising.',
+    'To run guided conversations between you and your partner, to let you sign in again, to take payment for a pass and give refunds, to keep the service secure, and to meet our tax and record-keeping obligations. We don\u2019t sell your information or use it for advertising.',
   ] },
   { h: 'Who can see it', p: [
     'Your partner sees only the items listed above as shared. If you delete your account, your partner\u2019s app says that joint conversations have ended.',
     'Our service providers store and process information for us: Supabase, on Amazon Web Services servers in Sydney, Australia, for the database, and Twilio, to send sign-in codes by text if you save your mobile number. Twilio may process your number outside Australia, including in the United States.',
+    'If you buy a pass, Stripe collects your payment details and technical details about your device, and uses them to take the payment and prevent fraud, under its own privacy policy at stripe.com/au/privacy. Stripe may process them outside Australia, including in the United States and India. We send Stripe the price and a random reference number. We don\u2019t send it your partner\u2019s name or anything you write in Bothways.',
+    'Your partner can see that you two have a pass and when it ends. The app doesn\u2019t tell them who paid, but the payment will appear on the payer\u2019s card statement.',
     'We may disclose information if the law requires it, or to lessen a serious threat to someone\u2019s life, health or safety.',
   ] },
   { h: 'How long we keep it', p: [
-    'Until you delete your account. You can do that at any time under Support and settings. It deletes your account and everything you entered. If you are in a couple, your partner keeps what was shared with them during conversations you had together, until they delete their own account.',
+    'Until you delete your account. You can do that at any time under Support and settings. It deletes your account and everything you entered, except payment records. If you are in a couple, your partner keeps what was shared with them during conversations you had together, until they delete their own account.',
+    'We keep payment records for [5 years, or 7 if the operator is a company] after the payment, because tax and company law require it. If you delete your account, we remove the link between the record and your account. The record keeps its Stripe reference number, so we could still match it to the name and email address held by Stripe if we had to, for example to give a refund.',
   ] },
   { h: 'Access, correction and complaints', p: [
     'You can ask us for a copy of your information, or ask us to correct it, by contacting [privacy contact email]. We\u2019ll respond within 30 days.',

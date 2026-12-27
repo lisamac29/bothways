@@ -118,7 +118,7 @@ Turn it on in **test mode**:
 4. Run `update billing_config set enabled = true, web_url = 'https://<where the web app lives>';`
 5. Pay with card `4242 4242 4242 4242`, any future expiry and any CVC.
 
-Before real customers pay, add payments to the privacy policy (`PRIVACY` in `src/flow/content.ts`): Stripe as a provider, and the payment record kept after an account is deleted. Bump `CONSENT_VERSION` with it.
+The privacy policy (`PRIVACY` in `src/flow/content.ts`) covers payments in **draft wording for legal review**. Fill in how long payment records are kept. Nothing deletes them automatically yet, so that needs building before the first ones reach that age.
 
 Live keys are refused until `billing_config.livemode` is also set to true. Test passes stop counting at that point.
 
