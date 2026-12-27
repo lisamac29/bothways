@@ -1,6 +1,14 @@
-# Both functions check the caller themselves: create-checkout asks Supabase Auth
-# who the token belongs to, and stripe-webhook verifies Stripe's signature.
+# These functions check the caller themselves. create-checkout and cancel-pass
+# ask Supabase Auth who the token belongs to, and stripe-webhook verifies
+# Stripe's signature. stop-passes needs no caller: it only cancels
+# subscriptions the database says must stop, and returns nothing about them.
 [functions.create-checkout]
+verify_jwt = false
+
+[functions.cancel-pass]
+verify_jwt = false
+
+[functions.stop-passes]
 verify_jwt = false
 
 [functions.stripe-webhook]

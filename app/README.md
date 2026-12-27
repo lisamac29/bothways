@@ -100,23 +100,29 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 
 ## Payments (off until switched on)
 
-The first conversation is free. After that a couple needs a **pass**: one payment by either partner, covering both for 12 months, with no auto-renewal. Support lines, quick exit and account deletion are never behind it.
+The first conversation is free. After that a couple needs a **pass**: A$12.99 a month, paid by either partner and covering both, until the payer cancels. Support lines, quick exit and account deletion are never behind it.
 
-- **Web:** Stripe Checkout, through two edge functions in `supabase/functions/`. `create-checkout` opens the payment page, and `stripe-webhook` records the payment. No Stripe key is ever in this repo or the app.
-- **iPhone and Android:** not built. The stores need their own in-app purchase, so the phone apps don't offer the web payment page or mention it.
-- **Price:** `billing_config` in the database. The app shows it and Checkout charges it, so they can't differ.
-- **Rule:** `update_state()` counts conversations as they start and refuses the next one without a pass. A conversation under way is never interrupted.
-- **Privacy:** the app's roles can't read `payments` at all. `my_pass()` gives both partners the same answer and doesn't say who paid. Stripe gets a random payment id, never names or anything a couple wrote.
-- **When a partner leaves:** the pass ends with the couple, and no new one can be bought for it.
-- **Deletion:** the payment row stays for tax records with its links to the person and couple removed.
+- **Web:** Stripe Checkout and Stripe Billing, through edge functions in `supabase/functions/`. No Stripe key is ever in this repo or the app.
+  - `create-checkout` opens the payment page. It closes any page the couple already has open, so they can't both pay.
+  - `stripe-webhook` copies the subscription's current state from Stripe after every event.
+  - `cancel-pass` lets the payer cancel in the app. The pass runs to the end of the month already paid for.
+  - `stop-passes` cancels the subscription of a couple that has ended. The app calls it when someone deletes their account, and the webhook repeats the check before every renewal in case that call failed.
+- **iPhone and Android:** subscribing is not built. The stores need their own in-app purchase, so the phone apps don't offer the web payment page or mention it.
+- **Price:** `billing_config` in the database. The app shows it and Checkout charges it, so they can't differ. A change applies to new passes only.
+- **Rule:** `update_state()` counts conversations as they start and refuses the next one without a pass. A conversation under way is never interrupted. A late renewal gets 3 extra days.
+- **Privacy:** the app's roles can't read `passes` at all. `my_pass()` tells a person whether they pay, never that their partner does. Stripe gets a random pass id, never names or anything a couple wrote.
+- **Deletion:** the row stays for tax records with its links to the person and couple removed.
 
 Turn it on in **test mode**:
 
-1. Apply `supabase/migrations/0002_payments.sql`, then `npx supabase functions deploy create-checkout stripe-webhook`.
-2. In a Stripe sandbox, add a webhook endpoint at `https://<project>.supabase.co/functions/v1/stripe-webhook` for `checkout.session.completed` and `charge.refunded`.
+1. Apply `supabase/migrations/0002_payments.sql`, then `npx supabase functions deploy`.
+2. In a Stripe sandbox, add a webhook endpoint at `https://<project>.supabase.co/functions/v1/stripe-webhook` for `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.upcoming`, `invoice.created` and `invoice.paid`.
 3. In Supabase, under Edge Functions > Secrets, add `STRIPE_SECRET_KEY` (starts `sk_test_`) and `STRIPE_WEBHOOK_SECRET` (starts `whsec_`).
-4. Run `update billing_config set enabled = true, web_url = 'https://<where the web app lives>';`
-5. Pay with card `4242 4242 4242 4242`, any future expiry and any CVC.
+4. In Stripe's [subscription and email settings](https://dashboard.stripe.com/settings/billing/automatic), turn on renewal reminders, failed payment emails and the **Manage subscription link** to Stripe's customer portal, with cancelling allowed there. Someone who loses their phone and never saved their number can only cancel through that link. Set subscriptions to cancel when all payment retries fail.
+5. Run `update billing_config set enabled = true, web_url = 'https://<where the web app lives>';`
+6. Pay with card `4242 4242 4242 4242`, any future expiry and any CVC.
+
+To refund someone and end their pass at once, cancel the subscription immediately in Stripe with a refund. A refund alone doesn't end the pass.
 
 The privacy policy (`PRIVACY` in `src/flow/content.ts`) covers payments in **draft wording for legal review**. Fill in how long payment records are kept. Nothing deletes them automatically yet, so that needs building before the first ones reach that age.
 
@@ -140,9 +146,9 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 - `src/flow/logic.ts`: the conversation rules as pure functions, shared by both backends.
 - `src/backend/`: `demo.ts` (one phone, in memory) and `supabase.ts` (two phones, live sync).
 - `src/screens/Flow.tsx`: all screens.
-- `src/screens/Pass.tsx`: the price, buying a pass, and when it ends.
+- `src/screens/Pass.tsx`: the price, subscribing and cancelling.
 - `supabase/migrations/`: `0001_init.sql` has the tables, row-level security and server functions. `0002_payments.sql` adds passes.
-- `supabase/functions/`: Stripe Checkout and its webhook.
+- `supabase/functions/`: Stripe Checkout, cancelling and the webhook.
 
 ## Before real users
 

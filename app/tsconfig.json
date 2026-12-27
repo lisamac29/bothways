@@ -4,5 +4,5 @@
     "strict": true
   },
   // The edge functions run on Deno: check them with `npm run typecheck:functions`.
-  "exclude": ["node_modules", "dist", "supabase/functions/*/index.ts", "supabase/functions/_shared/admin.ts"]
+  "exclude": ["node_modules", "dist", "supabase/functions/*/index.ts", "supabase/functions/_shared/live.ts"]
 }

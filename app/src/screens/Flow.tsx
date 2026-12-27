@@ -9,7 +9,7 @@ import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
   REPAIRS, harshWords, other, rephrase, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
-import { PassLine, PassRecordNote, PassScreen, PriceLine, clearPassReturn, passReturn } from './Pass';
+import { PassEndedNote, PassLine, PassRecordNote, PassScreen, PassSettings, PriceLine, clearPassReturn, passReturn } from './Pass';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import { Consent, PrivacyPolicy, useConsent } from './Privacy';
 import { Cover, ExitTab, useCover } from './QuickExit';
@@ -268,6 +268,7 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
       <Text style={st.section}>Support lines</Text>
       <ResourceList />
       <SavePhoneCard />
+      <PassSettings />
       <Text style={st.section}>Privacy</Text>
       <Button kind="link" label="Read the privacy policy" onPress={onPolicy} />
       <Small>Quick exit: the red Exit button on every screen hides Bothways at once. In the app it shows a weather screen; press and hold the temperature for 3 seconds to come back.</Small>
@@ -300,6 +301,7 @@ function Locked({ c }: { c: Ctx }) {
     <>
       <Header title="Joint conversations have ended" who={c.me} />
       <P>Your partner is no longer linked with you on Bothways. To start again, delete your account under Support and settings, then create a new couple.</P>
+      <PassEndedNote />
       <P>If you{'\u2019'}d like to talk things through, a counsellor can help. Support lines are listed under Support and settings below.</P>
     </>
   );
