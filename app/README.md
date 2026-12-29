@@ -124,6 +124,8 @@ Turn it on in **test mode**:
 
 To refund someone and end their pass at once, cancel the subscription immediately in Stripe with a refund. A refund alone doesn't end the pass.
 
+The refund policy is in `docs/refund-policy.draft.md`, in **draft for legal review**. The app doesn't show it yet. Nothing refunds automatically, so someone has to answer each request in Stripe.
+
 The privacy policy (`PRIVACY` in `src/flow/content.ts`) covers payments in **draft wording for legal review**. Fill in how long payment records are kept. Nothing deletes them automatically yet, so that needs building before the first ones reach that age.
 
 Live keys are refused until `billing_config.livemode` is also set to true. Test passes stop counting at that point.
