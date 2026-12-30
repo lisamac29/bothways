@@ -42,6 +42,8 @@ jobs:
           sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' dist/index.html
           printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
           cp dist/index.html dist/404.html
+          # Pages serves /join from join.html, so invite links answer 200 instead of 404.
+          cp dist/index.html dist/join.html
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
