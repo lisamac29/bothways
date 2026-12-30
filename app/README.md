@@ -43,7 +43,9 @@ any phone or computer.
 - The address is unlisted and asks search engines not to index it, but it has no password:
   anyone who has the link can open it. (Previously: share only with testers until the safety check had
   had clinical review.
-- To change the address, set `EXPO_PUBLIC_WEB_URL` and `expo.experiments.baseUrl` in `app.json`.
+- To change the address, set the custom domain in the repository's Settings > Pages, then run the
+  "Web version" workflow again. It builds the app for whatever address Pages reports. Phone builds
+  still use the default in `src/backend/config.ts`.
 
 ## Run it
 
