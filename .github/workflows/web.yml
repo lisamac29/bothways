@@ -33,10 +33,19 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - id: pages
+        uses: actions/configure-pages@v5
+      # The site lives at /bothways on github.io, but at the root of a custom domain.
+      # Pages tells us which, so after changing the domain just run this workflow again.
+      - name: Match the app to the Pages address
+        run: node scripts/set-web-base.js "$BASE_PATH"
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - name: Export the web app
-        run: npx expo export --platform web --output-dir dist
+        run: EXPO_PUBLIC_WEB_URL="${BASE_URL/#http:/https:}" npx expo export --platform web --output-dir dist
         env:
           CI: 1
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
       - name: Keep it out of search engines, and serve deep links
         run: |
           sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' dist/index.html
