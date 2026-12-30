@@ -89,7 +89,7 @@ export type ConsentId = (typeof CONSENT_ITEMS)[number]['id'];
 /** Privacy policy, written against the Australian Privacy Principles. Square-bracketed items are for the operator to fill in. */
 export const PRIVACY: { h: string; p: string[] }[] = [
   { h: 'Who we are', p: [
-    'Bothways is operated by [operator legal name and ABN]. You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that operator.',
+    'Bothways is operated by lexpert.co Pty Ltd (ABN [ABN]). You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that company.',
   ] },
   { h: 'What we collect', p: [
     'Your first name, and a code that links your account with your partner\u2019s.',
@@ -110,7 +110,7 @@ export const PRIVACY: { h: string; p: string[] }[] = [
   ] },
   { h: 'How long we keep it', p: [
     'Until you delete your account. You can do that at any time under Support and settings. It deletes your account and everything you entered, except payment records. If you are in a couple, your partner keeps what was shared with them during conversations you had together, until they delete their own account.',
-    'We keep payment records for [5 years, or 7 if the operator is a company] after the last payment, because tax and company law require it. If you or your partner delete your account, the pass is cancelled. If you delete yours, we also remove the link between the record and your account. The record keeps its Stripe reference number, so we could still match it to the name and email address held by Stripe if we had to, for example to give a refund.',
+    'We keep payment records for 7 years after the last payment, because tax and company law require it. If you or your partner delete your account, the pass is cancelled. If you delete yours, we also remove the link between the record and your account. The record keeps its Stripe reference number, so we could still match it to the name and email address held by Stripe if we had to, for example to give a refund.',
   ] },
   { h: 'Access, correction and complaints', p: [
     'You can ask us for a copy of your information, or ask us to correct it, by contacting [privacy contact email]. We\u2019ll respond within 30 days.',

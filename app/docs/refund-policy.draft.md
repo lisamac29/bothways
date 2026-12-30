@@ -2,7 +2,7 @@
 
 > Draft for legal review. The app doesn't show or link to this yet. Fill in the square brackets first.
 
-The Bothways pass is a monthly subscription sold by [operator's legal name, ABN]. One of you pays, and it covers you both.
+The Bothways pass is a monthly subscription sold by lexpert.co Pty Ltd (ABN [ABN]). One of you pays, and it covers you both.
 
 ## Cancelling
 
