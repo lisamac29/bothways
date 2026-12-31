@@ -66,13 +66,14 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   ok('A third person cannot join a full couple', await see(C, 'already has two partners'));
   ok('Both reach "What\'s the problem?"', await see(A, 'what’s the problem for you') && await see(B, 'what’s the problem for you'));
   await fill(A, 'The problem, as I see it', 'You never help after dinner');
-  ok('Harsh wording gets a gentler suggestion', await see(A, 'A gentler way to say it'));
+  ok('Harsh wording gets help to say it another way', await see(A, 'Try it this way'));
+  await fill(A, 'One recent time it happened', 'I washed up alone on Tuesday'); await tap(A, 'tired', { exact: true });
   await tap(A, 'Use this wording');
-  ok('Rephrase applied', (await A.getByLabel('The problem, as I see it').inputValue()) === 'You rarely help after dinner');
+  ok('New wording applied', (await A.getByLabel('The problem, as I see it').inputValue()) === 'When I washed up alone on Tuesday, I felt tired.');
   await tap(A, 'Share with');
   await fill(B, 'The problem, as I see it', 'Reminders the moment I sit down'); await tap(B, 'Share with');
-  ok('Each sees both views of the problem', await see(A, 'Reminders the moment I sit down') && await see(B, 'You rarely help after dinner'));
-  await tap(B, 'Start with mine');
+  ok('Each sees both views of the problem', await see(A, 'Reminders the moment I sit down') && await see(B, 'I washed up alone on Tuesday'));
+  await tap(B, 'Start with mine'); await fill(B, 'Give it a short name', 'Evenings at home'); await tap(B, 'Suggest this name');
   ok('A is asked to accept B\'s topic', await see(A, 'would like to talk about'));
   await tap(A, 'OK, let');
   for (const [p, tag] of [[A, 'A'], [B, 'B']]) {
@@ -89,7 +90,7 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await Promise.all([A.getByRole('button',{name:'We’ve shared these'}).click(), B.getByRole('button',{name:'We’ve shared these'}).click()]);
   ok('Simultaneous "shared" taps both count', await see(A, 'You have the floor', 15000));
   ok('B is told to listen', await see(B, 'Just listen'));
-  ok('A sees own opener built from prep', await see(A, 'When SECRET-FACT-A, I feel SECRET-FEEL-A'));
+  ok('A sees own opener built from prep', await see(A, 'SECRET-FEEL-A'));
   ok('A sees own private worry prompt', await see(A, 'SECRET-FEAR-A'));
   const bText = await body(B);
   ok('B never sees A\'s private prep', !/SECRET-(FACT|FEEL|NEED|ASK|FEAR)-A/.test(bText));
@@ -119,7 +120,7 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await tap(A, 'That’s us'); await tap(B, 'That’s us');
   await fill(A, 'I will', 'Say it early'); await tap(A, 'Add my step'); await fill(B, 'I will', 'Dishes by 8'); await tap(B, 'Add my step');
   await A.getByRole('button', { name: /How okay.* 2/ }).click(); await A.getByRole('button', { name: /How heard.* 4/ }).click(); await tap(A, 'Finish');
-  ok('Low rating offers a coach', await see(A, 'That one was hard'));
+  ok('A low rating points to a counsellor', await see(A, 'That one was hard'));
   ok('Summary shows both steps and the parked topic', await see(A, 'Dishes by 8') && await see(A, 'Who books holidays'));
   ok('A sees B still debriefing', await see(A, 'still doing their debrief'));
   await B.getByRole('button', { name: /How okay.* 4/ }).click(); await B.getByRole('button', { name: /How heard.* 5/ }).click(); await tap(B, 'Finish');

@@ -7,11 +7,16 @@ import {
 } from '../flow/content';
 import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
-  REPAIRS, harshWords, other, rephrase, screenFor, softStartup, speakerOf,
+  REPAIRS, other, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import { Consent, PrivacyPolicy, useConsent } from './Privacy';
 import { Cover, ExitTab, useCover } from './QuickExit';
+import { SUPPORT_NOTE_ON, soundsAfraid } from '../flow/support';
+import {
+  type WordingIssue, FEELINGS, buildProblem, harshWording, isStopRequest, isThoughtNotFeeling, problemWording,
+  suggestTopicName, toggleFeeling, wordingAdvice,
+} from '../flow/wording';
 import {
   B, Banner, Bullets, Button, Card, Chip, Field, Header, P, Row, Small, Waiting, Why, colors, s as kit,
 } from '../ui/kit';
@@ -312,22 +317,53 @@ function WaitPartner({ c }: { c: Ctx }) {
 
 // ---------- topic and prep ----------
 
-function HarshHint({ text, onRephrase }: { text: string; onRephrase?: (v: string) => void }) {
-  const word = harshWords(text);
-  if (!word) return null;
-  const softer = rephrase(text);
+function Hint({ children }: { children: React.ReactNode }) {
+  return <View style={st.rephrase}><Text style={kit.small}>{children}</Text></View>;
+}
+
+/** Says why the wording may land badly. Never blocks. */
+function HarshHint({ text, them }: { text: string; them: string }) {
+  const issue = harshWording(text);
+  return issue ? <Hint>{wordingAdvice(issue, them)}</Hint> : null;
+}
+
+/** Shown only on the phone of the person typing. See flow/support.ts. */
+function SupportNote({ texts }: { texts: string[] }) {
+  if (!SUPPORT_NOTE_ON || !soundsAfraid(...texts)) return null;
+  return (
+    <Card tone="warm" label="Just for you">
+      <P>What you wrote sounds like more than an everyday disagreement. You don{'\u2019'}t have to share it or keep going, and it isn{'\u2019'}t your fault.</P>
+      <P>You can talk to someone privately, any time: 1800RESPECT on 1800 737 732. If you{'\u2019'}re in danger, call 000.</P>
+    </Card>
+  );
+}
+
+function FeelingChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const chosen = value.trim().split(/\s+and\s+/i);
+  return (
+    <Row style={{ marginBottom: 6 }}>
+      {FEELINGS.map((f) => <Chip key={f} label={f} selected={chosen.includes(f)} onPress={() => onChange(toggleFeeling(value, f))} />)}
+    </Row>
+  );
+}
+
+/** Helps the person say it again as what happened and how it felt, in their own words. */
+function Reworder({ issue, them, onUse }: { issue: WordingIssue; them: string; onUse: (v: string) => void }) {
+  const [happened, setHappened] = useState('');
+  const [feel, setFeel] = useState('');
+  const [hope, setHope] = useState('');
+  const built = buildProblem(happened, feel, hope);
   return (
     <View style={st.rephrase}>
-      <Text style={kit.small}>
-        Words like {'\u201c'}{word}{'\u201d'} can land as an attack. Try describing one specific time and how it affected you.
-      </Text>
-      {onRephrase && softer !== text ? (
-        <>
-          <Text style={[kit.small, { marginTop: 8, fontWeight: '600' }]}>A gentler way to say it:</Text>
-          <Text style={[kit.small, { marginTop: 2 }]}>{softer}</Text>
-          <Button kind="secondary" label="Use this wording" onPress={() => onRephrase(softer)} />
-        </>
-      ) : null}
+      <Text style={kit.small}>{wordingAdvice(issue, them)}</Text>
+      <Text style={[kit.small, { marginTop: 8, fontWeight: '700' }]}>Try it this way</Text>
+      <Field label="One recent time it happened" value={happened} onChange={setHappened} placeholder="e.g. I washed up alone on Tuesday night" />
+      <HarshHint text={happened} them={them} />
+      <Text style={[kit.label, { marginTop: 4 }]}>It left me feeling</Text>
+      <FeelingChips value={feel} onChange={setFeel} />
+      <Field label="I was hoping for (optional)" value={hope} onChange={setHope} placeholder="e.g. some time to unwind together" />
+      {built ? <View style={st.preview}><P>{built}</P></View> : null}
+      <Button kind="secondary" label="Use this wording" disabled={!built} onPress={() => onUse(built)} />
     </View>
   );
 }
@@ -359,6 +395,7 @@ function TopicBar({ c }: { c: Ctx }) {
 
 function Problem({ c }: { c: Ctx }) {
   const [text, setText] = useState(c.sh.problems[c.role]);
+  const issue = problemWording(text);
   return (
     <>
       <Header title={'What\u2019s the problem?'} step="Step 3 of 6" who={c.me} />
@@ -369,7 +406,8 @@ function Problem({ c }: { c: Ctx }) {
         'Pick one problem, not a list.',
       ]} />
       <Field multiline label="The problem, as I see it" value={text} onChange={setText} placeholder={'e.g. After dinner the dishes sit until morning, and I end up doing them tired.'} />
-      <HarshHint text={text} onRephrase={setText} />
+      <SupportNote texts={[text]} />
+      {issue ? <Reworder issue={issue} them={c.them} onUse={setText} /> : null}
       <Banner>{c.them} will see what you write here, and you{'\u2019'}ll see theirs.</Banner>
       <Button label={`Share with ${c.them}`} disabled={!text.trim()} onPress={() => c.act({ type: 'submitProblem', text })} />
       <Banner tone="caution">{BIG_TOPICS_NOTE}</Banner>
@@ -391,6 +429,7 @@ function WaitProblem({ c }: { c: Ctx }) {
 
 function Topic({ c }: { c: Ctx }) {
   const [custom, setCustom] = useState('');
+  const [naming, setNaming] = useState<string | null>(null);
   const o = other(c.role);
   return (
     <>
@@ -398,8 +437,20 @@ function Topic({ c }: { c: Ctx }) {
       <Card label="You wrote"><P>{c.sh.problems[c.role]}</P></Card>
       <Card tone="warm" label={`${c.them} wrote`}><P>{c.sh.problems[o]}</P></Card>
       <P>Often these are the same problem from two sides. Choose one to talk about first.</P>
-      <Button label="Start with mine" onPress={() => c.act({ type: 'pickTopic', text: c.sh.problems[c.role] })} />
-      <Button kind="secondary" label={`Start with ${c.them}\u2019s`} onPress={() => c.act({ type: 'pickTopic', text: c.sh.problems[o] })} />
+      {naming === null ? (
+        <>
+          <Button label="Start with mine" onPress={() => setNaming(suggestTopicName(c.sh.problems[c.role]))} />
+          <Button kind="secondary" label={`Start with ${c.them}\u2019s`} onPress={() => setNaming(suggestTopicName(c.sh.problems[o]))} />
+        </>
+      ) : (
+        <Card>
+          <Field label="Give it a short name you could both live with" value={naming} onChange={setNaming} placeholder="e.g. Sharing the housework" />
+          <Small>This stays at the top of both phones while you talk, so keep it neutral.</Small>
+          <HarshHint text={naming} them={c.them} />
+          <Button label="Suggest this name" disabled={!naming.trim()} onPress={() => c.act({ type: 'pickTopic', text: naming })} />
+          <Button kind="link" label="Choose again" onPress={() => setNaming(null)} />
+        </Card>
+      )}
       <Text style={{ fontWeight: '700', marginTop: 18 }}>Or pick something smaller to practise on</Text>
       <Row style={{ marginTop: 8 }}>{TOPICS.map((t) => <Chip key={t} label={t} onPress={() => c.act({ type: 'pickTopic', text: t })} />)}</Row>
       <Field label="Or write your own" value={custom} onChange={setCustom} placeholder="e.g. Planning holidays" />
@@ -452,10 +503,15 @@ function PrepForm({ c }: { c: Ctx }) {
       <Banner>This is just for you. You{'\u2019'}ll choose what to say out loud.</Banner>
       <Text style={[st.pill, { alignSelf: 'flex-start', fontSize: 13 }]}>{c.sh.topic.text}</Text>
       <Field multiline label={'What happened? (describe it the way a camera would)'} value={p.fact} onChange={set('fact')} placeholder="e.g. the dishes were left in the sink overnight" />
-      <HarshHint text={p.fact} onRephrase={set('fact')} />
+      <HarshHint text={p.fact} them={c.them} />
       <Field label="How did you feel?" value={p.feel} onChange={set('feel')} placeholder="e.g. tired and taken for granted" />
+      {isThoughtNotFeeling(p.feel) ? <Hint>That{'\u2019'}s a thought about {c.them}. What feeling sits under it?</Hint> : null}
+      <FeelingChips value={p.feel} onChange={set('feel')} />
       <Field multiline label="What matters to you underneath?" value={p.need} onChange={set('need')} placeholder={'e.g. feeling like we\u2019re a team at home'} />
+      <HarshHint text={p.need} them={c.them} />
       <Field multiline label={'What\u2019s one specific thing you\u2019d like to ask for?'} value={p.request} onChange={set('request')} placeholder="e.g. clear up with me straight after dinner" />
+      <HarshHint text={p.request} them={c.them} />
+      {isStopRequest(p.request) ? <Hint>It{'\u2019'}s easier to say yes to something than to stop something. What would you like {c.them} to do instead?</Hint> : null}
       <View style={st.preview}>
         <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brand }}>Your gentle opener</Text>
         <P>{opener || 'Fill in the boxes above to build it.'}</P>
@@ -467,6 +523,7 @@ function PrepForm({ c }: { c: Ctx }) {
       <Small>Your partner will see this answer when you name your pattern together.</Small>
       <Field multiline label={`One thing you appreciate about ${c.them}`} value={p.appreciate} onChange={set('appreciate')} placeholder="e.g. how you make me laugh after a long day" />
       <Small>Your partner will see this one too.</Small>
+      <SupportNote texts={[p.fact, p.feel, p.need, p.request, p.fear, p.pattern]} />
       <Button label={'I\u2019m prepared'} onPress={() => run(finish())} />
       <Why k="prep" />
     </>
@@ -508,8 +565,8 @@ function Appreciate({ c }: { c: Ctx }) {
       <Header title="Start with something good" step="Step 5 of 6" who={c.me} onPause={c.pause} />
       <TopicBar c={c} />
       <P>Take turns reading these out loud.</P>
-      <Card tone="warm" label={`${c.them} appreciates about you:`}><P>{c.sh.shared[o].appreciate || '(left blank)'}</P></Card>
-      <Card label={`You wrote about ${c.them}:`}><P>{c.sh.shared[c.role].appreciate || '(left blank)'}</P></Card>
+      <Card tone="warm" label={`${c.them} appreciates about you:`}><P>{c.sh.shared[o].appreciate || `${c.them} didn\u2019t write one. They can say something out loud if they\u2019d like to, or you can move on.`}</P></Card>
+      <Card label={`You wrote about ${c.them}:`}><P>{c.sh.shared[c.role].appreciate || 'You didn\u2019t write one. You can say something small out loud, or move on.'}</P></Card>
       {c.sh.thanked[c.role]
         ? <Waiting text={`Waiting for ${c.them}.`} />
         : <Button label={'We\u2019ve shared these'} onPress={() => c.act({ type: 'thank' })} />}
@@ -532,7 +589,7 @@ function Floor({ c }: { c: Ctx }) {
     body = amSpeaker ? (
       <>
         <P>Say your opener out loud, in your own words. Keep it short, talk about you rather than them, and stick to this one topic.</P>
-        <Card label="Your opener"><P>{softStartup(c.priv.prep) || '(no opener written)'}</P></Card>
+        <Card label="Your opener"><P>{softStartup(c.priv.prep) || 'You didn\u2019t write one, and that\u2019s fine. You could finish one of these out loud: \u201cThe hard part of this for me is\u2026\u201d, or \u201cI don\u2019t know what to say yet, but I\u2019d like\u2026\u201d'}</P></Card>
         {c.priv.prep.fear ? (
           <Card tone="warm" label="If it feels safe, you could also share the worry underneath">
             <P>{c.priv.prep.fear}</P>
@@ -555,6 +612,7 @@ function Floor({ c }: { c: Ctx }) {
       <>
         <P>Say back what you heard, then type the gist so {spName} can check it.</P>
         <Field multiline label={'What I heard you say is\u2026'} value={para} onChange={setPara} placeholder="e.g. you feel tired when the dishes are left, and you'd like us to clear up together" />
+        <HarshHint text={para} them={spName} />
         <Field multiline label={'It makes sense that you feel that way because\u2026 (optional)'} value={valid} onChange={setValid} placeholder={'e.g. you\u2019ve been working late all week'} />
         <Button label={`Check with ${spName}`} disabled={!para.trim()} onPress={() => { c.act({ type: 'submitParaphrase', paraphrase: para, validation: valid }); setPara(''); setValid(''); }} />
       </>
@@ -631,6 +689,9 @@ function RepairBar({ c }: { c: Ctx }) {
   );
 }
 
+/** Reads on from "Sam tends to". */
+const tendsTo = (v: string) => v.trim().replace(/^i\s+(tend to\s+)?(?!am\b)/i, '') || '\u2026 (not written yet: say it out loud if you can)';
+
 function Pattern({ c }: { c: Ctx }) {
   const { names, shared } = c.sh;
   return (
@@ -638,9 +699,9 @@ function Pattern({ c }: { c: Ctx }) {
       <Header title="Name the pattern, together" step="Step 5 of 6" who={c.me} onPause={c.pause} />
       <TopicBar c={c} />
       <P>Most arguments are a loop you both get caught in. Here is yours, in your own words:</P>
-      <Card label={`When it comes up, ${names.A} tends to`}><P style={{ fontWeight: '600' }}>{shared.A.pattern || '(left blank)'}</P></Card>
+      <Card label={`When it comes up, ${names.A} tends to`}><P style={{ fontWeight: '600' }}>{tendsTo(shared.A.pattern)}</P></Card>
       <Text style={{ textAlign: 'center', fontSize: 22, color: colors.accent }}>{'\u21c4'}</Text>
-      <Card label={`and ${names.B} tends to`}><P style={{ fontWeight: '600' }}>{shared.B.pattern || '(left blank)'}</P></Card>
+      <Card label={`and ${names.B} tends to`}><P style={{ fontWeight: '600' }}>{tendsTo(shared.B.pattern)}</P></Card>
       <P>Neither of you is the problem. The loop is. Give it a name you can both use, like {'\u201c'}the dishes spiral{'\u201d'}.</P>
       {c.sh.patternOk[c.role]
         ? <Waiting text={`Waiting for ${c.them}.`} />
@@ -666,6 +727,7 @@ function Agree({ c }: { c: Ctx }) {
       ) : (
         <>
           <Field multiline label={'I will\u2026'} value={text} onChange={setText} placeholder="e.g. wash up straight after dinner on weeknights" />
+          <SupportNote texts={[text]} />
           <Button label="Add my step" disabled={!text.trim()} onPress={() => c.act({ type: 'agree', text })} />
         </>
       )}
@@ -767,17 +829,15 @@ function Summary({ c }: { c: Ctx }) {
   const hard = d.feel <= 2 || d.heard <= 2;
   const inThree = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
   const nudges = [
-    { icon: '\u23f0', title: `Check-in on ${inThree}`, text: 'A 5-minute look at how your small steps are going.' },
+    { icon: '\u23f0', title: `Check-in on ${inThree}`, text: 'Take 5 minutes together to see how your small steps are going. Put it in your calendar now: Bothways doesn\u2019t send reminders yet.' },
     { icon: '\u2600\ufe0f', title: 'Daily goodwill', text: `Each evening: tell ${c.them} one thing you noticed and appreciated.` },
-    hard
-      ? { icon: '\ud83e\udd1d', title: 'That one was hard. Talk to a coach?', text: 'A coach can help you both pick this up again safely.' }
-      : { icon: '\ud83e\udd1d', title: 'Book a 15-minute coach call', text: 'A short call with a coach can help you keep going between conversations.' },
+    ...(hard ? [{ icon: '\ud83e\udd1d', title: 'That one was hard', text: 'You don\u2019t have to fix it tonight. If talks like this keep going badly, a couples counsellor can help. Support lines are under Support and settings.' }] : []),
   ];
   const { names, agreements } = c.sh;
   return (
     <>
-      <Header title="Nice work, both of you" who={c.me} />
-      <P>You talked about <B>{c.sh.topic.text}</B> and each heard the other out.</P>
+      <Header title={hard ? 'You got to the end' : 'Nice work, both of you'} who={c.me} />
+      <P>You talked about <B>{c.sh.topic.text}</B>{hard ? '. It\u2019s okay if it doesn\u2019t feel finished.' : ', and you each had a turn to be heard.'}</P>
       <Card label="Your small steps this week">
         <P><B>{names.A}:</B> {agreements.A}</P>
         <P><B>{names.B}:</B> {agreements.B}</P>

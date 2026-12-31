@@ -7,6 +7,7 @@
  *    answers, prep notes, debrief ratings).
  */
 import { SAFETY_QUESTIONS, type SafetyAnswer } from './content';
+import { needSentence, requestSentence, whenIFelt } from './wording';
 
 export type Role = 'A' | 'B';
 export type Pair<T> = Record<Role, T>;
@@ -144,50 +145,13 @@ export function isFlagged(answers: Record<string, SafetyAnswer | undefined>): bo
   return SAFETY_QUESTIONS.some((q) => answers[q.id] === 'skip' || answers[q.id] === q.flagOn);
 }
 
-const clean = (v: string | undefined, prefix: RegExp) => (v ?? '').trim().replace(prefix, '').replace(/[.?!\s]+$/, '');
-
 /**
  * A gentle opener in four parts: what happened, how I feel, what matters to
  * me, and a specific request. Combines the "soft start-up" from Gottman's
  * research with Rosenberg's observation / feeling / need / request.
  */
 export function softStartup(p: Partial<Pick<Prep, 'fact' | 'feel' | 'need' | 'request'>>): string {
-  const fact = clean(p.fact, /^(when|about)\s+/i);
-  const feel = clean(p.feel, /^i feel\s+/i);
-  const need = clean(p.need, /^(because\s+)?i need\s+/i);
-  const request = clean(p.request, /^(would you be willing to|could you|can you|please)\s+/i);
-  const parts: string[] = [];
-  if (fact && feel) parts.push(`When ${fact}, I feel ${feel}.`);
-  else if (feel) parts.push(`I feel ${feel}.`);
-  else if (fact) parts.push(`When ${fact}, I notice it affects me.`);
-  if (need) parts.push(`What matters to me is ${need}.`);
-  if (request) parts.push(`Would you be willing to ${request}?`);
-  return parts.join(' ');
-}
-
-/** Words that tend to turn a complaint into criticism (Gottman's research). */
-const HARSH = /\b(always|never|you're so|you\u2019re so|you are so|you're such|you\u2019re such|you are such|lazy|selfish|useless|pathetic|whatever)\b/i;
-export function harshWords(text: string): string | null {
-  const m = text.match(HARSH);
-  return m ? m[0] : null;
-}
-
-/**
- * A gentler rewording for the most common harsh patterns. Deterministic and
- * deliberately modest: it softens absolutes and turns "you're so..." labels
- * into a statement about the speaker. The person always reviews the result.
- */
-export function rephrase(text: string): string {
-  let out = text;
-  out = out.replace(/\balways\b/gi, (m) => (m[0] === 'A' ? 'Often' : 'often'));
-  out = out.replace(/\bnever\b/gi, (m) => (m[0] === 'N' ? 'Rarely' : 'rarely'));
-  out = out.replace(/\b(you're|you\u2019re|you are) (so|such an?) ([\w-]+)( person| man| woman| partner)?/gi, 'I feel frustrated when it seems like you\u2019re $3');
-  const labels: Record<string, string> = {
-    lazy: 'not pulling your weight', selfish: 'not thinking of me', useless: 'not helping', pathetic: 'not trying',
-  };
-  out = out.replace(/\b(lazy|selfish|useless|pathetic)\b/gi, (m) => labels[m.toLowerCase()]);
-  out = out.replace(/\bwhatever\b/gi, 'I need a moment');
-  return out;
+  return [whenIFelt(p.fact ?? '', p.feel ?? ''), needSentence(p.need ?? ''), requestSentence(p.request ?? '')].filter(Boolean).join(' ');
 }
 
 /** Short phrases either partner can tap to de-escalate (Gottman's "repair attempts"). */
