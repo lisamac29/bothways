@@ -117,7 +117,7 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 - `src/flow/content.ts`: every screening item, phone number and research note, for clinical and legal review.
 - `src/flow/logic.ts`: the conversation rules as pure functions, shared by both backends.
 - `src/flow/wording.ts`: spots language that lands as an attack, and builds the reworded problem and the opener.
-- `src/flow/support.ts`: a private support note for someone whose own words suggest fear. **Off** until the owner decides; needs clinical review.
+- `src/flow/support.ts`: a private support note for someone whose own words suggest fear. Only their phone shows it, and nothing about it is saved. Needs clinical review.
 - `src/backend/`: `demo.ts` (one phone, in memory) and `supabase.ts` (two phones, live sync).
 - `src/screens/Flow.tsx`: all screens.
 - `supabase/migrations/0001_init.sql`: tables, row-level security and server functions.

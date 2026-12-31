@@ -1,8 +1,6 @@
 /* Private support note: when someone's own words suggest fear or violence, their phone (only theirs)
  * can show where to get help. It asks nothing, blocks nothing, and nothing about it is saved or sent.
- * Off until the owner decides. The word list and wording need a clinician's review. */
-
-export const SUPPORT_NOTE_ON = false;
+ * The word list and wording need a clinician's review. */
 
 const FEAR = [
   /\b(scared|afraid|frightened|terrified) (of|to (tell|say|go|leave)\b.*\b(him|her|them|you)\b)/i,

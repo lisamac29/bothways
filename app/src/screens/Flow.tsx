@@ -12,7 +12,7 @@ import {
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import { Consent, PrivacyPolicy, useConsent } from './Privacy';
 import { Cover, ExitTab, useCover } from './QuickExit';
-import { SUPPORT_NOTE_ON, soundsAfraid } from '../flow/support';
+import { soundsAfraid } from '../flow/support';
 import {
   type WordingIssue, FEELINGS, buildProblem, harshWording, isStopRequest, isThoughtNotFeeling, problemWording,
   suggestTopicName, toggleFeeling, wordingAdvice,
@@ -329,7 +329,7 @@ function HarshHint({ text, them }: { text: string; them: string }) {
 
 /** Shown only on the phone of the person typing. See flow/support.ts. */
 function SupportNote({ texts }: { texts: string[] }) {
-  if (!SUPPORT_NOTE_ON || !soundsAfraid(...texts)) return null;
+  if (!soundsAfraid(...texts)) return null;
   return (
     <Card tone="warm" label="Just for you">
       <P>What you wrote sounds like more than an everyday disagreement. You don{'\u2019'}t have to share it or keep going, and it isn{'\u2019'}t your fault.</P>
