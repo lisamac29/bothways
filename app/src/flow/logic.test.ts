@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   type Action, type Role, type SharedState,
-  REPAIRS, emptyPrivate, harshWords, rephrase, initialShared, isFlagged, reduce, screenFor, softStartup,
+  REPAIRS, emptyPrivate, initialShared, isFlagged, reduce, screenFor, softStartup,
 } from './logic';
 
 function openCouple(): SharedState {
@@ -39,18 +39,6 @@ test('builds a gentle opener: observation, feeling, need, request', () => {
   assert.equal(softStartup({ feel: 'I feel hurt.', request: 'Could you text me if you\u2019re late?' }),
     'I feel hurt. Would you be willing to text me if you\u2019re late?');
   assert.equal(softStartup({}), '');
-});
-
-test('rephrases common harsh patterns', () => {
-  assert.equal(rephrase('You never let me relax'), 'You rarely let me relax');
-  assert.equal(rephrase('You always leave the dishes'), 'You often leave the dishes');
-  assert.equal(rephrase('You are such a selfish person'), 'I feel frustrated when it seems like you\u2019re not thinking of me');
-  assert.equal(harshWords(rephrase('You\u2019re so lazy about chores')), null);
-});
-
-test('spots words that turn a complaint into criticism', () => {
-  assert.equal(harshWords('You never help with the dishes'), 'never');
-  assert.equal(harshWords('The dishes were left overnight'), null);
 });
 
 test('nothing joint happens until both have joined, or once the couple is locked', () => {

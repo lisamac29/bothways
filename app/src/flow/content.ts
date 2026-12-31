@@ -62,7 +62,7 @@ export const WHY = {
   pattern: 'Inspired by Andrew Christensen and Neil Jacobson\'s idea of stepping back together: describing the loop you both fall into as a shared pattern, rather than as one person\'s fault.',
   agree: 'One small, concrete step each keeps the focus on change you can actually make this week.',
   timeout: 'When people become "flooded" (heart racing, defensive), they stop listening well. The Gottmans recommend a break of at least 20 minutes, with an agreed time to come back.',
-  debrief: 'Research on online couples programs has found that couples are far more likely to finish with light coaching support, so the app offers a coach and reminders.',
+  debrief: 'Research on online couples programs has found that couples are far more likely to finish with light coaching support, so it helps to plan a check-in and to ask for support when a talk was hard.',
 } as const;
 
 export const CREDITS =

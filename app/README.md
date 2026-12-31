@@ -8,7 +8,7 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 |---|---|---|
 | Link phones | One partner starts, then shares an invite link or a 6-letter code. | n/a |
 | Who it's for | No screening questions. The first screen says Bothways is for everyday disagreements and points anyone afraid of their partner to 1800RESPECT and 000. Support lines and a quick exit are on every screen. | Owner's decision (Dec 2026): a safe place to work through a conversation, not a screening tool |
-| What's the problem? | Each partner writes the problem as they see it. Harsh words like "always", "never" or "you're so…" get a one-tap gentler rewording. Then both views are shown side by side and they pick one to start with. | John and Julie Gottman: complaint versus criticism |
+| What's the problem? | Each partner writes the problem as they see it. Insults, "you always/never", blame and long lists get a short explanation and a three-part builder (one recent time, how it felt, what you hoped for), so the person rewords it themselves. Then both views are shown side by side, and they pick one and give it a neutral name. | John and Julie Gottman: complaint versus criticism |
 | Private prep | What happened, how I felt, what matters to me, one specific request. These become a gentle opener. There's an optional private "worry underneath". | The Gottmans (gentle start-up), Marshall Rosenberg (observation, feeling, need, request), Sue Johnson (the softer worry) |
 | Appreciation | Each reads out one thing they value in the other. | Christensen and Jacobson (acceptance), the Gottmans (fondness and admiration) |
 | Speaker and listener | One holds the floor, and the other says back what they heard. Either can tap a repair phrase ("Can we slow down a little?"), which shows on both phones. | Markman, Stanley and colleagues (speaker-listener); the Gottmans (repair attempts) |
@@ -16,7 +16,7 @@ The guided two-phone conversation, built with Expo (React Native) so one codebas
 | One topic | The chosen topic stays on screen. Side issues can be parked, and they're listed in the summary for another day. | The Gottmans and Markman and Stanley (avoid "kitchen-sinking") |
 | Name the pattern | Both "what I tend to do" answers shown as one loop. | Christensen and Jacobson (stepping back together) |
 | Pause | A 20 to 60 minute break with a countdown. | The Gottmans (flooding) |
-| Debrief | Private ratings, then reminders and a coach offer. | Research on coached online couples programs |
+| Debrief | Private ratings, then a check-in to put in the calendar, and a pointer to a counsellor after a hard talk. There are no reminders or coaches yet, so the app doesn't offer them. | Research on coached online couples programs |
 
 Wording is Bothways' own. The app names researchers only in a neutral credit line ("Inspired by published research from…") with a no-affiliation statement. It uses no program names or trademarks, and makes no claim of endorsement or of the original studies' results.
 
@@ -104,6 +104,7 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 
 ```sh
 node e2e/live-two-partner.js   # after `npx expo export --platform web`: two partners on the LIVE database, 45 checks
+npm run scenarios   # the ten made-up couples in e2e/scenarios.json, played on the LIVE database
 npm test            # conversation logic (turn order, timeouts, locks, no private fields in shared state)
 npm run typecheck
 PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on a local Postgres
@@ -115,6 +116,8 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 
 - `src/flow/content.ts`: every screening item, phone number and research note, for clinical and legal review.
 - `src/flow/logic.ts`: the conversation rules as pure functions, shared by both backends.
+- `src/flow/wording.ts`: spots language that lands as an attack, and builds the reworded problem and the opener.
+- `src/flow/support.ts`: a private support note for someone whose own words suggest fear. Only their phone shows it, and nothing about it is saved. Needs clinical review.
 - `src/backend/`: `demo.ts` (one phone, in memory) and `supabase.ts` (two phones, live sync).
 - `src/screens/Flow.tsx`: all screens.
 - `supabase/migrations/0001_init.sql`: tables, row-level security and server functions.
