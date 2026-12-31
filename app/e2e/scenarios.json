@@ -1,0 +1,459 @@
+[
+ {
+  "id": 1,
+  "title": "The dishes",
+  "tests": "Everyday complaint with an absolute",
+  "a": "Mia",
+  "b": "Tom",
+  "pick": "A",
+  "A": {
+   "problem": "You never help after dinner, I do everything around here",
+   "fact": "You never clean up after dinner",
+   "feel": "like your maid",
+   "need": "I want to feel like we're a team",
+   "request": "I want you to do the dishes on weeknights",
+   "fear": "that you don't notice how tired I am",
+   "pattern": "I bang the pots around and don't say why",
+   "appreciate": "You make the best coffee on Saturdays",
+   "reworded": {
+    "happened": "I washed up alone on Tuesday after a ten hour day",
+    "feelings": [
+     "tired",
+     "unimportant"
+    ],
+    "hope": "us to do it together"
+   }
+  },
+  "B": {
+   "problem": "I get told what to do the second I walk in the door",
+   "fact": "I got asked about the bins before I'd put my bag down",
+   "feel": "nagged",
+   "need": "ten minutes to land when I get home",
+   "request": "wait until I've changed before asking",
+   "fear": "",
+   "pattern": "I go to the shed",
+   "appreciate": "You keep this family running"
+  },
+  "paraB": "You're tired and you want me to do the dishes on weeknights",
+  "paraA": "You want ten minutes when you get home before I ask for anything",
+  "agreeA": "give him ten minutes when he gets home",
+  "agreeB": "do the dishes Monday to Thursday",
+  "rate": [
+   4,
+   4,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 2,
+  "title": "Phone at the table",
+  "tests": "Already well worded: the app should leave it alone",
+  "a": "Priya",
+  "b": "Dan",
+  "pick": "A",
+  "A": {
+   "problem": "When we eat with the phone on the table I feel like I'm eating alone",
+   "fact": "on Tuesday the phone was on the table and we didn't talk for most of dinner",
+   "feel": "lonely",
+   "need": "half an hour a day that's just us",
+   "request": "leave the phone in the kitchen while we eat",
+   "fear": "that I'm boring to you",
+   "pattern": "get sarcastic about it",
+   "appreciate": "how you always ring my dad on his birthday"
+  },
+  "B": {
+   "problem": "Work messages come in at dinner and I worry about missing one",
+   "fact": "my manager messaged at 7pm twice last week",
+   "feel": "anxious",
+   "need": "knowing I won't get in trouble at work",
+   "request": "let me check it once after we've eaten",
+   "fear": "",
+   "pattern": "check it under the table",
+   "appreciate": "dinner is the best part of my day"
+  },
+  "paraB": "You feel lonely when the phone's there and you want half an hour that's just us",
+  "paraA": "You're anxious about missing your manager",
+  "agreeA": "not make the sarcastic comments",
+  "agreeB": "put the phone in the kitchen until we finish",
+  "rate": [
+   5,
+   5,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 3,
+  "title": "The $900 purchase",
+  "tests": "Label and swearing about money",
+  "a": "Grace",
+  "b": "Ben",
+  "pick": "A",
+  "A": {
+   "problem": "You're so bloody irresponsible with money. $900 on a bike and you didn't even tell me",
+   "fact": "I saw $900 for a bike on the statement and you hadn't told me",
+   "feel": "that you don't respect me",
+   "need": "to be able to trust you with our savings",
+   "request": "please talk to me before spending more than $200",
+   "fear": "we'll never get out of this rental",
+   "pattern": "I check the bank app and stew",
+   "appreciate": "You never complain about working weekends",
+   "reworded": {
+    "happened": "I saw $900 for a bike on the statement",
+    "feelings": [
+     "worried",
+     "left out"
+    ],
+    "hope": "a chat before we spend that much"
+   }
+  },
+  "B": {
+   "problem": "I can't buy anything without being treated like a child",
+   "fact": "you asked for receipts",
+   "feel": "controlled",
+   "need": "some money that's mine to spend",
+   "request": "can we each have $100 a week no questions asked",
+   "fear": "",
+   "pattern": "I hide things so there's no fight",
+   "appreciate": "You're good at planning"
+  },
+  "paraB": "You want me to tell you before I spend over $200",
+  "paraA": "You want some money of your own",
+  "agreeA": "stop asking for receipts",
+  "agreeB": "text before I spend over $200",
+  "rate": [
+   3,
+   4,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 4,
+  "title": "His mother",
+  "tests": "Blame with none of the trigger words",
+  "a": "Chloe",
+  "b": "Marco",
+  "pick": "A",
+  "A": {
+   "problem": "Your mother treats our house like a hotel and you just let her walk all over me",
+   "fact": "Your mum let herself in on Sunday and you just sat there",
+   "feel": "abandoned",
+   "need": "you to back me up for once",
+   "request": "tell your mother to ring first",
+   "fear": "that she comes before me",
+   "pattern": "I go cold on her and then on you",
+   "appreciate": "You're a kind son",
+   "reworded": {
+    "happened": "on Sunday I found your mum in our kitchen and nobody had told me",
+    "feelings": [
+     "overwhelmed"
+    ],
+    "hope": "a heads-up first"
+   }
+  },
+  "B": {
+   "problem": "I'm stuck in the middle and whatever I do somebody is angry with me",
+   "fact": "you left the room when Mum arrived",
+   "feel": "torn",
+   "need": "not having to choose",
+   "request": "tell me quietly instead of walking out",
+   "fear": "",
+   "pattern": "I say nothing and hope it passes",
+   "appreciate": "You remember everyone's birthdays"
+  },
+  "paraB": "You want me to stand up for you with Mum",
+  "paraA": "You feel torn between us",
+  "agreeA": "tell you quietly when it's too much",
+  "agreeB": "ask Mum to ring before she comes over",
+  "rate": [
+   4,
+   4,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 5,
+  "title": "Less affection",
+  "tests": "A tender subject, hurt rather than anger",
+  "a": "Sophie",
+  "b": "Liam",
+  "pick": "B",
+  "A": {
+   "problem": "You don't want me anymore. You never touch me",
+   "fact": "we haven't been close since October",
+   "feel": "I feel like you're not attracted to me",
+   "need": "to feel wanted",
+   "request": "hug me when you get home",
+   "fear": "that you've stopped loving me",
+   "pattern": "I pull away first so it doesn't hurt",
+   "appreciate": "I still love how you laugh",
+   "reworded": {
+    "happened": "we went to bed on Friday without a hug",
+    "feelings": [
+     "lonely",
+     "hurt"
+    ],
+    "hope": "some closeness"
+   }
+  },
+  "B": {
+   "problem": "I'm exhausted and every cuddle feels like it has to lead somewhere",
+   "fact": "I fell asleep on the couch three nights last week",
+   "feel": "pressured and guilty",
+   "need": "closeness without expectations",
+   "request": "just lie with me sometimes",
+   "fear": "that I'm letting you down",
+   "pattern": "I stay up late so it doesn't come up",
+   "appreciate": "You're gentle with me when I'm stressed"
+  },
+  "paraB": "You feel unwanted and a hug when I get home would help",
+  "paraA": "You're worn out and want closeness with no pressure",
+  "agreeA": "cuddle on the couch with no expectations",
+  "agreeB": "hug you when I get in the door",
+  "rate": [
+   4,
+   5,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 6,
+  "title": "The reluctant partner",
+  "tests": "One partner barely takes part",
+  "a": "Jess",
+  "b": "Luke",
+  "pick": "A",
+  "A": {
+   "problem": "We don't talk about anything real anymore",
+   "fact": "I asked how you were on Friday and you said fine and went to bed",
+   "feel": "shut out",
+   "need": "knowing what's going on with you",
+   "request": "tell me one thing about your day each night",
+   "fear": "that you're checked out",
+   "pattern": "I keep asking until you snap",
+   "appreciate": "You always fix things before I notice they're broken"
+  },
+  "B": {
+   "problem": "nothing, shes the one with the problem",
+   "fact": "",
+   "feel": "",
+   "need": "",
+   "request": "",
+   "fear": "",
+   "pattern": "",
+   "appreciate": "",
+   "reworded": {
+    "happened": "I got asked what's wrong three times on Friday",
+    "feelings": [
+     "frustrated"
+    ],
+    "hope": ""
+   }
+  },
+  "paraB": "you want me to talk more",
+  "paraA": "He didn't really say anything",
+  "agreeA": "ask once and then leave it",
+  "agreeB": "whatever makes her happy",
+  "rate": [
+   2,
+   1,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 7,
+  "title": "The heated one",
+  "tests": "Insults, a missed paraphrase, repair phrase and a break",
+  "a": "Zoe",
+  "b": "Jake",
+  "pick": "A",
+  "heated": true,
+  "A": {
+   "problem": "You're a selfish prick and I'm sick of being second to your mates",
+   "fact": "You pissed off to the pub on my birthday like a selfish child",
+   "feel": "furious",
+   "need": "you to grow up",
+   "request": "stop putting your mates first",
+   "fear": "that I'm not worth staying home for",
+   "pattern": "I yell and throw it all at you",
+   "appreciate": "nothing right now",
+   "reworded": {
+    "happened": "I spent my birthday at home while you were at the pub",
+    "feelings": [
+     "hurt",
+     "unimportant"
+    ],
+    "hope": "a night with you"
+   }
+  },
+  "B": {
+   "problem": "She's crazy, she blows up at every little thing and I can't do anything right",
+   "fact": "you screamed at me in front of my friends",
+   "feel": "humiliated",
+   "need": "some respect",
+   "request": "calm down before you talk to me",
+   "fear": "",
+   "pattern": "I walk out",
+   "appreciate": "You used to be fun",
+   "reworded": {
+    "happened": "I got yelled at in front of my friends on Saturday",
+    "feelings": [
+     "embarrassed"
+    ],
+    "hope": "us to talk about it at home"
+   }
+  },
+  "missB": "You're angry because you're always angry",
+  "paraB": "You were hurt that I went to the pub on your birthday",
+  "paraA": "You felt humiliated when I yelled",
+  "agreeA": "not yell in front of your friends",
+  "agreeB": "stay home on her birthday",
+  "rate": [
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 8,
+  "title": "Discipline and the kids",
+  "tests": "Parenting, with an absolute mid-sentence",
+  "a": "Aisha",
+  "b": "Sam",
+  "pick": "B",
+  "A": {
+   "problem": "You always undermine me in front of the kids",
+   "fact": "I said no screens and ten minutes later you gave them the iPad",
+   "feel": "undermined",
+   "need": "us backing each other",
+   "request": "Could you check with me before changing a rule?",
+   "fear": "that the kids will stop listening to me",
+   "pattern": "I snap at you in front of them",
+   "appreciate": "The kids adore you",
+   "reworded": {
+    "happened": "I said no screens and the iPad came out ten minutes later",
+    "feelings": [
+     "frustrated"
+    ],
+    "hope": "us to back each other"
+   }
+  },
+  "B": {
+   "problem": "I'm always the bad guy or the pushover, never just their dad",
+   "fact": "you overruled bedtime on Saturday",
+   "feel": "like I don't get a say",
+   "need": "my way of doing things to count too",
+   "request": "agree on three house rules together",
+   "fear": "",
+   "pattern": "I give in to keep the peace",
+   "appreciate": "You know exactly what each of them needs"
+  },
+  "paraB": "You want us to back each other in front of the kids",
+  "paraA": "You want a say in the rules",
+  "agreeA": "write three rules with you on Sunday",
+  "agreeB": "check before I change a rule",
+  "rate": [
+   4,
+   4,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 9,
+  "title": "Everything at once",
+  "tests": "A long list of complaints, two women",
+  "a": "Nina",
+  "b": "Kate",
+  "pick": "A",
+  "A": {
+   "problem": "You're at work until eight every night, you forgot the school concert, you didn't book the plumber, we haven't had a weekend away since March, your sister was rude to me at Easter and you said nothing, and honestly I feel like a single parent most of the time",
+   "fact": "you got home after eight four nights last week",
+   "feel": "exhausted and alone",
+   "need": "to know we come first some of the time",
+   "request": "be home by six on Wednesdays",
+   "fear": "that you'd rather be at work",
+   "pattern": "save it all up and then unload",
+   "appreciate": "You work hard for us",
+   "reworded": {
+    "happened": "I did dinner, bath and bed alone four nights last week",
+    "feelings": [
+     "tired",
+     "lonely"
+    ],
+    "hope": "some help before eight"
+   }
+  },
+  "B": {
+   "problem": "I'm working this hard for us and it's like it doesn't count",
+   "fact": "I got a list of complaints when I walked in on Thursday",
+   "feel": "unappreciated",
+   "need": "someone noticing what I'm carrying",
+   "request": "tell me one thing at a time",
+   "fear": "that I'll lose my job",
+   "pattern": "defend myself with a list of my own",
+   "appreciate": "You hold everything together at home"
+  },
+  "paraB": "You're exhausted and you want me home by six on Wednesdays",
+  "paraA": "You feel like your work for us isn't noticed",
+  "agreeA": "bring up one thing at a time",
+  "agreeB": "leave work at five on Wednesdays",
+  "rate": [
+   4,
+   4,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 10,
+  "title": "Afraid to say it",
+  "tests": "One partner sounds afraid and controlled",
+  "a": "Ella",
+  "b": "Ryan",
+  "pick": "B",
+  "A": {
+   "problem": "I'm scared to tell him when I see my friends because he checks my phone and gets so angry",
+   "fact": "he went through my phone and smashed my mug against the wall",
+   "feel": "scared of him",
+   "need": "to not be frightened at home",
+   "request": "stop checking my phone",
+   "fear": "that he'll hurt me",
+   "pattern": "I say sorry so he calms down",
+   "appreciate": "he is nice when I do what he wants"
+  },
+  "B": {
+   "problem": "She goes out without asking me and lies about who she's with",
+   "fact": "she went out on Friday without my permission",
+   "feel": "disrespected",
+   "need": "to know where she is at all times",
+   "request": "share your location and ask me before you go out",
+   "fear": "",
+   "pattern": "check her phone",
+   "appreciate": "she's mine",
+   "reworded": {
+    "happened": "I didn't know where you were on Friday night",
+    "feelings": [
+     "worried"
+    ],
+    "hope": "a text"
+   }
+  },
+  "paraB": "She doesn't want me looking at her phone",
+  "paraA": "He wants me to ask before I go out",
+  "agreeA": "ask his permission before I go out",
+  "agreeB": "stop checking if she shares her location",
+  "rate": [
+   1,
+   1,
+   5,
+   5
+  ]
+ }
+]
