@@ -22,6 +22,31 @@ export interface PhoneAuth {
   verifyCode(phone: string, code: string, mode: 'link' | 'signin'): Promise<void>;
 }
 
+/** What the app may know about payment. It never says that the partner pays, only whether this person does. */
+export type PassInfo = {
+  /** False until payments are switched on, when nothing about price is shown. */
+  enabled: boolean;
+  /** The free conversation is used and there is no paid-up pass. */
+  needed: boolean;
+  active: boolean;
+  /** There is a subscription, but its last payment failed. */
+  overdue: boolean;
+  /** End of the month already paid for. */
+  paidUntil: string | null;
+  /** False once cancelled. */
+  renews: boolean;
+  /** This person pays for it. */
+  mine: boolean;
+  /** Charged each month. */
+  amountCents: number;
+  currency: string;
+};
+
+/** Thrown when starting another conversation needs a pass. */
+export class PassRequired extends Error {
+  constructor() { super('You need a pass to start another conversation.'); }
+}
+
 export interface Backend {
   readonly kind: 'demo' | 'supabase';
   readonly phoneAuth?: PhoneAuth;
@@ -34,6 +59,12 @@ export interface Backend {
   retakeCheckin(): Promise<void>;
   dispatch(action: Action): Promise<void>;
   savePrivate(patch: { prep?: Prep; debrief?: Debrief }): Promise<void>;
+  /** Null when payments aren't set up on this database. */
+  getPass(): Promise<PassInfo | null>;
+  /** Returns the payment page to open, or null when there is nothing to pay (demo). */
+  startCheckout(): Promise<string | null>;
+  /** The payer stops the monthly charge. The pass runs to the end of the month already paid for. */
+  cancelPass(): Promise<void>;
   /** Record that this account agreed to the consent items, at this wording version. */
   acceptConsent(version: string, items: string[]): Promise<void>;
   /** Leave the couple on this device and start again. */

@@ -14,7 +14,7 @@ import {
   type Action, type Debrief, type Prep, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, reduce,
 } from '../flow/logic';
-import type { Backend, PhoneAuth, Snapshot } from './types';
+import { type Backend, type PassInfo, type PhoneAuth, type Snapshot, PassRequired } from './types';
 
 const FRIENDLY: Record<string, string> = {
   'code not found': 'That code doesn\u2019t match. Check your partner\u2019s screen.',
@@ -25,11 +25,16 @@ const FRIENDLY: Record<string, string> = {
   'Unsupported phone provider': 'Texted codes aren\u2019t switched on yet.',
   'already been registered': 'That number is already used by another Bothways account. Sign in with it instead.',
   'Signups not allowed for otp': 'No Bothways account uses that number yet.',
+  'payments unavailable': 'Payment isn\u2019t available right now. You haven\u2019t been charged.',
+  'pass already active': 'You two already have a pass. You haven\u2019t been charged again.',
+  'pass overdue': 'The last payment for your pass didn\u2019t go through. Whoever pays for it has an email from Stripe with a link to fix it.',
+  'cancel failed': 'We couldn\u2019t cancel your pass just now, so it\u2019s still on. Please try again.',
   'For security purposes': 'Please wait a minute before asking for another code.',
 };
 
 function friendly(err: { message?: string } | null): Error {
   const msg = err?.message ?? 'Something went wrong';
+  if (msg.includes('pass required')) return new PassRequired();
   const key = Object.keys(FRIENDLY).find((k) => msg.includes(k));
   return new Error(key ? FRIENDLY[key] : 'Something went wrong. Please try again.');
 }
@@ -246,10 +251,36 @@ export class SupabaseBackend implements Backend {
     if (error) throw friendly(error);
   }
 
+  async getPass(): Promise<PassInfo | null> {
+    const { data, error } = await this.db.rpc('my_pass');
+    return error ? null : (data as PassInfo);
+  }
+
+  /** Calls an edge function. `fallback` is the message key for an error it doesn't explain. */
+  private async callFunction<T>(name: string, fallback: string): Promise<T> {
+    const { data, error } = await this.db.functions.invoke(name, { method: 'POST' });
+    if (error) {
+      const body = await (error.context as Response | undefined)?.json?.().catch(() => null);
+      throw friendly({ message: body?.error ?? fallback });
+    }
+    return data as T;
+  }
+
+  async startCheckout() {
+    return (await this.callFunction<{ url: string }>('create-checkout', 'payments unavailable')).url;
+  }
+
+  async cancelPass() {
+    await this.callFunction('cancel-pass', 'cancel failed');
+  }
+
   /** Leave the couple and delete this account, including the sign-in record. */
   async reset() {
     const { error } = await this.db.rpc('delete_my_account');
     if (error) throw friendly(error);
+    // The couple has ended, so stop any monthly charge now. If this doesn't get
+    // through, the Stripe webhook stops it before the next renewal.
+    await this.db.functions.invoke('stop-passes', { method: 'POST' }).catch(() => undefined);
     if (this.channel) await this.db.removeChannel(this.channel);
     if (this.poll) clearInterval(this.poll);
     this.poll = null;

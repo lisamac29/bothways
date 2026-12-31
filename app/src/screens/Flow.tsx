@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { backend, useSnapshot } from '../backend';
+import { PassRequired, backend, useSnapshot } from '../backend';
 import { WEB_URL } from '../backend/config';
 import {
   BIG_TOPICS_NOTE, CREDITS, RESOURCES, TIMEOUT_CHOICES, TOPICS, WHY,
@@ -9,6 +9,7 @@ import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
   REPAIRS, other, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
+import { PassEndedNote, PassLine, PassRecordNote, PassScreen, PassSettings, PriceLine, clearPassReturn, passReturn } from './Pass';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import { Consent, PrivacyPolicy, useConsent } from './Privacy';
 import { Cover, ExitTab, useCover } from './QuickExit';
@@ -43,6 +44,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [phoneSignIn, setPhoneSignIn] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [passOpen, setPassOpen] = useState(() => passReturn() !== null);
 
   if (cover) return <Cover onReopen={reopen} />;
   if (!snap.loaded || cover === null) return <View style={st.screen}><Waiting text="Loading\u2026" /></View>;
@@ -66,6 +68,11 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
     );
   }
 
+  // Not once a partner has left: there is nothing to buy a pass for.
+  if (passOpen && snap.shared?.joined && snap.role && !snap.shared.jointLocked) {
+    return page(<PassScreen onClose={() => { clearPassReturn(); setPassOpen(false); }} />);
+  }
+
   const name = screenFor(snap.shared, snap.priv, snap.role, { inviteSeen, joining });
   let body: React.ReactNode;
 
@@ -83,7 +90,7 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
       role, sh, priv: snap.priv,
       me: sh.names[role] || `Partner ${role}`,
       them: sh.names[other(role)] || 'your partner',
-      act: (a) => run(backend.dispatch(a)),
+      act: (a) => run(backend.dispatch(a), (e) => (e instanceof PassRequired ? setPassOpen(true) : console.warn(e))),
       pause: inSession ? () => setPauseOpen(true) : undefined,
     };
     const screens: Record<string, () => React.ReactNode> = {
@@ -156,6 +163,7 @@ function Welcome({ onJoin, onPhone }: { onJoin: () => void; onPhone: () => void 
       <Header title="Bothways" />
       <Text style={st.hero}>Talk it through, both ways.</Text>
       <P style={{ color: colors.muted }}>A guided conversation for two people, each on their own phone.</P>
+      <PriceLine />
       <Field label="Your first name" value={name} onChange={setName} placeholder="e.g. Sam" />
       {snap.consented ? null : consent.block}
       <Button label="Start a new couple" disabled={!ready} onPress={() => run(withConsent(consent, () => backend.createCouple(name)), (e) => setErr(e.message))} />
@@ -265,6 +273,7 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
       <Text style={st.section}>Support lines</Text>
       <ResourceList />
       <SavePhoneCard />
+      <PassSettings />
       <Text style={st.section}>Privacy</Text>
       <Button kind="link" label="Read the privacy policy" onPress={onPolicy} />
       <Small>Quick exit: the red Exit button on every screen hides Bothways at once. In the app it shows a weather screen; press and hold the temperature for 3 seconds to come back.</Small>
@@ -275,6 +284,7 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
             This deletes your account, your private notes, your ratings and any saved phone number.
             {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations have ended.` : ''} This can{'\u2019'}t be undone.
           </P>
+          <PassRecordNote />
           {confirm ? (
             <>
               <Button kind="primary" label={busy ? 'Deleting\u2026' : 'Yes, delete my account and data'} disabled={busy} onPress={leave} />
@@ -296,6 +306,7 @@ function Locked({ c }: { c: Ctx }) {
     <>
       <Header title="Joint conversations have ended" who={c.me} />
       <P>Your partner is no longer linked with you on Bothways. To start again, delete your account under Support and settings, then create a new couple.</P>
+      <PassEndedNote />
       <P>If you{'\u2019'}d like to talk things through, a counsellor can help. Support lines are listed under Support and settings below.</P>
     </>
   );
@@ -859,6 +870,7 @@ function Summary({ c }: { c: Ctx }) {
       ))}
       {!c.sh.debriefDone[other(c.role)] ? <Small>{c.them} is still doing their debrief.</Small> : null}
       <Button kind="secondary" label="Start another conversation" onPress={() => c.act({ type: 'newTalk' })} />
+      <PassLine />
       <SavePhoneCard />
     </>
   );

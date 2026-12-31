@@ -7,7 +7,7 @@ import {
   type Action, type Pair, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, isFlagged, makeCode, reduce,
 } from '../flow/logic';
-import type { Backend, DemoControls, Snapshot } from './types';
+import { type Backend, type DemoControls, type PassInfo, type Snapshot, PassRequired } from './types';
 
 export class DemoBackend implements Backend, DemoControls {
   readonly kind = 'demo' as const;
@@ -16,6 +16,7 @@ export class DemoBackend implements Backend, DemoControls {
   private members: Pair<boolean> = { A: false, B: false };
   private priv: Pair<PrivateState> = { A: emptyPrivate(), B: emptyPrivate() };
   private flagged: Pair<boolean> = { A: false, B: false };
+  private pass: { payer: Role; paidUntil: string; renews: boolean } | null = null;
   private listeners = new Set<() => void>();
   private snap: Snapshot = this.build();
 
@@ -87,6 +88,7 @@ export class DemoBackend implements Backend, DemoControls {
 
   async dispatch(action: Action) {
     if (!this.shared || !this.members[this.viewing]) return;
+    if (action.type === 'newTalk' && this.shared.phase === 'done' && !this.pass) throw new PassRequired();
     const next = reduce(this.shared, this.viewing, action);
     if (next !== this.shared) {
       this.shared = next;
@@ -100,9 +102,30 @@ export class DemoBackend implements Backend, DemoControls {
     this.emit();
   }
 
+  // Mirrors my_pass(): the first conversation is free, then the couple needs a pass.
+  async getPass(): Promise<PassInfo> {
+    const p = this.pass;
+    return {
+      enabled: true, needed: this.shared?.phase === 'done' && !p, active: !!p, overdue: false,
+      paidUntil: p?.paidUntil ?? null, renews: !!p?.renews, mine: p?.payer === this.viewing, amountCents: 1299, currency: 'aud',
+    };
+  }
+
+  async startCheckout() {
+    const end = new Date();
+    end.setMonth(end.getMonth() + 1);
+    this.pass = { payer: this.viewing, paidUntil: end.toISOString(), renews: true };
+    return null;
+  }
+
+  async cancelPass() {
+    if (this.pass?.payer === this.viewing) this.pass = { ...this.pass, renews: false };
+  }
+
   async acceptConsent() {}
 
   async reset() {
+    this.pass = null;
     this.shared = null;
     this.members = { A: false, B: false };
     this.priv = { A: emptyPrivate(), B: emptyPrivate() };

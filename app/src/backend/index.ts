@@ -16,3 +16,5 @@ export const demo: DemoControls | null = backend instanceof DemoBackend ? backen
 export function useSnapshot() {
   return useSyncExternalStore(backend.subscribe, backend.getSnapshot, backend.getSnapshot);
 }
+
+export { PassRequired, type PassInfo } from './types';
