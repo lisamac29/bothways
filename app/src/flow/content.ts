@@ -89,7 +89,7 @@ export type ConsentId = (typeof CONSENT_ITEMS)[number]['id'];
 /** Privacy policy, written against the Australian Privacy Principles. Square-bracketed items are for the operator to fill in. */
 export const PRIVACY: { h: string; p: string[] }[] = [
   { h: 'Who we are', p: [
-    'Bothways is operated by [operator legal name and ABN]. You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that operator.',
+    'Bothways is operated by lexpert.co Pty Ltd (ABN 69 696 968 377). You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that operator.',
   ] },
   { h: 'What we collect', p: [
     'Your first name, and a code that links your account with your partner\u2019s.',
