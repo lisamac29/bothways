@@ -321,9 +321,9 @@ function Hint({ children }: { children: React.ReactNode }) {
   return <View style={st.rephrase}><Text style={kit.small}>{children}</Text></View>;
 }
 
-/** Says why the wording may land badly. Never blocks. */
+/** Says why the wording may land badly. Never blocks, and stays quiet about violence or fear (see flow/support.ts). */
 function HarshHint({ text, them }: { text: string; them: string }) {
-  const issue = harshWording(text);
+  const issue = soundsAfraid(text) ? null : harshWording(text);
   return issue ? <Hint>{wordingAdvice(issue, them)}</Hint> : null;
 }
 
@@ -352,7 +352,8 @@ function Reworder({ issue, them, onUse }: { issue: WordingIssue; them: string; o
   const [happened, setHappened] = useState('');
   const [feel, setFeel] = useState('');
   const [hope, setHope] = useState('');
-  const built = buildProblem(happened, feel, hope);
+  const afraid = soundsAfraid(happened, hope);
+  const built = afraid ? '' : buildProblem(happened, feel, hope);
   return (
     <View style={st.rephrase}>
       <Text style={kit.small}>{wordingAdvice(issue, them)}</Text>
@@ -362,8 +363,9 @@ function Reworder({ issue, them, onUse }: { issue: WordingIssue; them: string; o
       <Text style={[kit.label, { marginTop: 4 }]}>It left me feeling</Text>
       <FeelingChips value={feel} onChange={setFeel} />
       <Field label="I was hoping for (optional)" value={hope} onChange={setHope} placeholder="e.g. some time to unwind together" />
+      <SupportNote texts={[happened, hope]} />
       {built ? <View style={st.preview}><P>{built}</P></View> : null}
-      <Button kind="secondary" label="Use this wording" disabled={!built} onPress={() => onUse(built)} />
+      {afraid ? null : <Button kind="secondary" label="Use this wording" disabled={!built} onPress={() => onUse(built)} />}
     </View>
   );
 }
@@ -395,7 +397,7 @@ function TopicBar({ c }: { c: Ctx }) {
 
 function Problem({ c }: { c: Ctx }) {
   const [text, setText] = useState(c.sh.problems[c.role]);
-  const issue = problemWording(text);
+  const issue = soundsAfraid(text) ? null : problemWording(text);
   return (
     <>
       <Header title={'What\u2019s the problem?'} step="Step 3 of 6" who={c.me} />
@@ -493,6 +495,8 @@ function PrepForm({ c }: { c: Ctx }) {
   const [p, setP] = useState<Prep>(c.priv.prep);
   const set = (k: keyof Prep) => (v: string) => setP({ ...p, [k]: v });
   const opener = softStartup(p);
+  // One private answer about violence or fear quiets the wording advice on every box here.
+  const afraid = soundsAfraid(p.fact, p.feel, p.need, p.request, p.fear, p.pattern);
   const finish = async () => {
     await backend.savePrivate({ prep: p });
     await backend.dispatch({ type: 'prepDone', pattern: p.pattern, appreciate: p.appreciate });
@@ -503,15 +507,15 @@ function PrepForm({ c }: { c: Ctx }) {
       <Banner>This is just for you. You{'\u2019'}ll choose what to say out loud.</Banner>
       <Text style={[st.pill, { alignSelf: 'flex-start', fontSize: 13 }]}>{c.sh.topic.text}</Text>
       <Field multiline label={'What happened? (describe it the way a camera would)'} value={p.fact} onChange={set('fact')} placeholder="e.g. the dishes were left in the sink overnight" />
-      <HarshHint text={p.fact} them={c.them} />
+      {afraid ? null : <HarshHint text={p.fact} them={c.them} />}
       <Field label="How did you feel?" value={p.feel} onChange={set('feel')} placeholder="e.g. tired and taken for granted" />
-      {isThoughtNotFeeling(p.feel) ? <Hint>That{'\u2019'}s a thought about {c.them}. What feeling sits under it?</Hint> : null}
+      {!afraid && isThoughtNotFeeling(p.feel) ? <Hint>That{'\u2019'}s a thought about {c.them}. What feeling sits under it?</Hint> : null}
       <FeelingChips value={p.feel} onChange={set('feel')} />
       <Field multiline label="What matters to you underneath?" value={p.need} onChange={set('need')} placeholder={'e.g. feeling like we\u2019re a team at home'} />
-      <HarshHint text={p.need} them={c.them} />
+      {afraid ? null : <HarshHint text={p.need} them={c.them} />}
       <Field multiline label={'What\u2019s one specific thing you\u2019d like to ask for?'} value={p.request} onChange={set('request')} placeholder="e.g. clear up with me straight after dinner" />
-      <HarshHint text={p.request} them={c.them} />
-      {isStopRequest(p.request) ? <Hint>It{'\u2019'}s easier to say yes to something than to stop something. What would you like {c.them} to do instead?</Hint> : null}
+      {afraid ? null : <HarshHint text={p.request} them={c.them} />}
+      {!afraid && isStopRequest(p.request) ? <Hint>It{'\u2019'}s easier to say yes to something than to stop something. What would you like {c.them} to do instead?</Hint> : null}
       <View style={st.preview}>
         <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brand }}>Your gentle opener</Text>
         <P>{opener || 'Fill in the boxes above to build it.'}</P>
