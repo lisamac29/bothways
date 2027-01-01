@@ -89,7 +89,7 @@ export type ConsentId = (typeof CONSENT_ITEMS)[number]['id'];
 /** Privacy policy, written against the Australian Privacy Principles. Square-bracketed items are for the operator to fill in. */
 export const PRIVACY: { h: string; p: string[] }[] = [
   { h: 'Who we are', p: [
-    'Bothways is operated by lexpert.co Pty Ltd (ABN 69 696 968 377). You can contact us at [privacy contact email]. In this policy, \u201cwe\u201d means that operator.',
+    'Bothways is operated by lexpert.co Pty Ltd (ABN 69 696 968 377). You can contact us at privacy@bothways.group. In this policy, \u201cwe\u201d means that operator.',
   ] },
   { h: 'What we collect', p: [
     'Your first name, and a code that links your account with your partner\u2019s.',
@@ -109,7 +109,7 @@ export const PRIVACY: { h: string; p: string[] }[] = [
     'Until you delete your account. You can do that at any time under Support and settings. It deletes your account and everything you entered. If you are in a couple, your partner keeps what was shared with them during conversations you had together, until they delete their own account.',
   ] },
   { h: 'Access, correction and complaints', p: [
-    'You can ask us for a copy of your information, or ask us to correct it, by contacting [privacy contact email]. We\u2019ll respond within 30 days.',
+    'You can ask us for a copy of your information, or ask us to correct it, by contacting privacy@bothways.group. We\u2019ll respond within 30 days.',
     'If you\u2019re unhappy with how we handled your information, contact us first. If we don\u2019t resolve it, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au or on 1300 363 992.',
   ] },
   { h: 'Your safety', p: [
