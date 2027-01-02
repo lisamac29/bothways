@@ -1,12 +1,11 @@
 // Plays the made-up couples in scenarios.json through the web app as both partners, and saves what each phone showed.
-// It uses the LIVE database: each couple makes two guest accounts, and deletes them at the end.
-// Supabase limits new guest accounts per hour from one address, so avoid running all ten more than once an hour.
-// Usage: npx expo export --platform web && npm run scenarios -- [ids...]     (needs Playwright)
-//   APP_URL=https://... plays them on a hosted copy instead of ./dist. OUT=folder sets where results go.
-const { chromium } = require('playwright'); const fs=require('fs'),http=require('http'),path=require('path');
+// It uses a local copy of the database (see local-supabase.js).
+// Usage: EXPO_PUBLIC_SUPABASE_URL=http://localhost:8135 npx expo export --platform web && PGUSER=postgres npm run scenarios -- [ids...]     (needs Playwright)
+//   OUT=folder sets where results go.
+const { chromium } = require('playwright'); const local = require('./local-supabase'); const fs=require('fs'),http=require('http'),path=require('path');
 const ids=process.argv.slice(2), OUT=process.env.OUT||'/tmp/bothways-scenarios', PORT=8134, BASE='/bothways';
-const URL_=process.env.APP_URL||`http://localhost:${PORT}${BASE}/`;
-if(!process.env.APP_URL)http.createServer((q,res)=>{const u=q.url.split('?')[0];let p=path.join('dist',u.replace(BASE,''));if(!fs.existsSync(p)||fs.statSync(p).isDirectory())p='dist/index.html';res.writeHead(200,{'content-type':p.endsWith('.js')?'text/javascript':'text/html'});fs.createReadStream(p).pipe(res);}).listen(PORT);
+const URL_=`http://localhost:${PORT}${BASE}/`;
+http.createServer((q,res)=>{const u=q.url.split('?')[0];let p=path.join('dist',u.replace(BASE,''));if(!fs.existsSync(p)||fs.statSync(p).isDirectory())p='dist/index.html';res.writeHead(200,{'content-type':p.endsWith('.js')?'text/javascript':'text/html'});fs.createReadStream(p).pipe(res);}).listen(PORT);
 const all=JSON.parse(fs.readFileSync(__dirname+'/scenarios.json')).filter(s=>!ids.length||ids.includes(String(s.id)));
 fs.mkdirSync(OUT,{recursive:true});
 async function play(br,s){
@@ -24,7 +23,7 @@ async function play(br,s){
   const reword=async(p,r)=>{const w=s[r].reworded;if(!w||!await p.getByText('Try it this way').count())return;
     await fill(p,'One recent time it happened',w.happened);for(const f of w.feelings)await tap(p,f);await fill(p,'I was hoping for',w.hope);
     await shot(p,`reword-${r}`);await tap(p,'Use this wording');rec(`problem ${r} suggestion`,await p.getByLabel('The problem, as I see it').inputValue());await hint(p,`problem ${r} advice after`);};
-  const mk=async()=>{const c=await br.newContext({viewport:{width:390,height:844}});const p=await c.newPage();p.on('pageerror',e=>rec('PAGEERROR',e.message));await p.goto(URL_);await p.getByLabel('Your first name').waitFor({timeout:T}).catch(()=>{});return p;};
+  const mk=async()=>{const c=await br.newContext({viewport:{width:390,height:844}});const p=await c.newPage();p.on('pageerror',e=>rec('PAGEERROR',e.message));await p.goto(URL_);await local.signIn(p);await p.getByLabel('Your first name').waitFor({timeout:T}).catch(()=>{});return p;};
   const consent=async p=>{const o=p.getByRole('checkbox',{checked:false});while(await o.count()){await o.first().click();await p.waitForTimeout(100);}};
   try{
     const A=pages.A=await mk(),B=pages.B=await mk(); const P={A,B};
@@ -55,8 +54,8 @@ async function play(br,s){
     let i=0;for(const r of 'AB'){const p=P[r];await see(p,'Private debrief');await p.getByRole('button',{name:new RegExp('How okay.* '+s.rate[i++])}).click();await p.getByRole('button',{name:new RegExp('How heard.* '+s.rate[i++])}).click();await tap(p,'Finish');await see(p,'Coming up');rec('summary '+r,await text(p));await shot(p,'summary-'+r);}
     rec('result','finished');
   }catch(e){rec('result','STOPPED '+e.message.split('\n').slice(0,4).join(' | '));for(const k in pages)rec('at '+k,await text(pages[k]).catch(()=>''));}
-  for(const k in pages){const p=pages[k];try{await tap(p,'Support and settings');await tap(p,/^(Leave and delete my account|Delete my account)$/);await tap(p,'Yes, delete my account');await see(p,'Start a new couple');rec('deleted '+k,true);}catch(e){rec('deleted '+k,'FAILED '+e.message.split('\n')[0]);}}
+  for(const k in pages){const p=pages[k];try{await tap(p,'Support and settings');await tap(p,/^(Leave and delete my account|Delete my account)$/);await tap(p,'Yes, delete my account');await see(p,'Email me a sign-in link');rec('deleted '+k,true);}catch(e){rec('deleted '+k,'FAILED '+e.message.split('\n')[0]);}}
   fs.writeFileSync(`${OUT}/${s.id}.json`,JSON.stringify(log,null,1));
   console.log(s.id,s.title,'|',log.find(l=>l[0]==='result')[1],'|',log.filter(l=>l[0].startsWith('deleted')).map(l=>l[1]).join(),'|',log.filter(l=>l[0]==='PAGEERROR').length,'errors');
 }
-(async()=>{const br=await chromium.launch();const q=[...all];await Promise.all(Array.from({length:5},async()=>{while(q.length)await play(br,q.shift());}));await br.close();process.exit(0);})();
+(async()=>{await local.start();const br=await chromium.launch();const q=[...all];await Promise.all(Array.from({length:5},async()=>{while(q.length)await play(br,q.shift());}));await br.close();process.exit(0);})();

@@ -41,10 +41,13 @@ select public.update_state((select version from couples), '{"jointLocked":false,
 -- A can't update couples directly
 do $$ begin update couples set state = '{}'; if found then raise exception 'direct update worked'; end if; exception when insufficient_privilege then null; end $$;
 
--- B retakes, answers clear -> unlocked
+-- B's flagged check-in is final: it can't be retaken to reopen the couple.
+-- (The app no longer asks these questions; the functions are still in the database.)
 select pg_temp.as_user(:'B');
-select public.retake_checkin();
-select public.submit_checkin('{"hurt":"no","afraid":"no","threaten":"no","control":"no","pressure":"no","speak":"yes"}') = false as b_clear;
+do $$ begin perform public.retake_checkin(); raise exception 'should fail'; exception when others then if sqlerrm <> 'check-in is final' then raise; end if; end $$;
+reset role;
+delete from checkins; select public.refresh_checkin_state(id) from couples;
+set role authenticated;
 select state->>'jointLocked' = 'false' as unlocked from couples;
 
 -- shared update works with version check, and server-owned keys are protected

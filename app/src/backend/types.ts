@@ -9,9 +9,11 @@ export type Snapshot = {
   priv: PrivateState;
   /** Supabase only: the verified phone on this account, if any. */
   phone: string | null;
+  /** Supabase only: the email address this person signed in with. */
+  email: string | null;
   /** True once this account has agreed to the current consent wording (always true in demo mode). */
   consented: boolean;
-  /** True once there is an account on this device (one is only made after consent). */
+  /** True once this person has signed in on this device. */
   signedIn: boolean;
 };
 
@@ -22,9 +24,20 @@ export interface PhoneAuth {
   verifyCode(phone: string, code: string, mode: 'link' | 'signin'): Promise<void>;
 }
 
+/** Emailed-link sign-in. Only the Supabase backend offers it, and there it's required. */
+export interface EmailAuth {
+  /** Why the sign-in link that opened this page didn't work, if it didn't. */
+  linkError(): string | null;
+  /** Emails a one-time link that comes back to `returnTo`. */
+  sendLink(email: string, returnTo: string): Promise<void>;
+  /** Signs out on this device only. Nothing is deleted. */
+  signOut(): Promise<void>;
+}
+
 export interface Backend {
   readonly kind: 'demo' | 'supabase';
   readonly phoneAuth?: PhoneAuth;
+  readonly emailAuth?: EmailAuth;
   getSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;
   createCouple(name: string): Promise<void>;

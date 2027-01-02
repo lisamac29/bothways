@@ -1,8 +1,8 @@
-// End-to-end test: two partners in two separate browsers against the LIVE Supabase project.
-// Creates throwaway couples with "Test" names and leaves them at the end, which deletes their data.
-// Usage: npx expo export --platform web && node e2e/live-two-partner.js   (needs Playwright)
+// End-to-end test: two partners in two separate browsers against a LOCAL copy of the database.
+// Usage: EXPO_PUBLIC_SUPABASE_URL=http://localhost:8135 npx expo export --platform web && PGUSER=postgres node e2e/live-two-partner.js   (needs Playwright)
 
 const { chromium } = require('playwright');
+const local = require('./local-supabase');
 const http=require('http'),fs=require('fs'),path=require('path');
 const PORT=8133;
 const WEB_DIR=process.env.WEB_DIR || 'dist';
@@ -12,6 +12,7 @@ const BASE=process.env.BASE ?? '/bothways';
 http.createServer((q,r)=>{const u=q.url.split('?')[0];let p=u.startsWith(BASE+'/')||u===BASE?path.join(WEB_DIR,u.slice(BASE.length)):null;let code=200;if(!p||!fs.existsSync(p)||fs.statSync(p).isDirectory()){p=path.join(WEB_DIR,'index.html');code=u===BASE||u===BASE+'/'?200:404;}r.writeHead(code,{'content-type':p.endsWith('.js')?'text/javascript':'text/html'});fs.createReadStream(p).pipe(r)}).listen(PORT);
 const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'FAIL',name,extra]); console.log(pass?'PASS':'FAIL', name, extra);};
 (async () => {
+  await local.start();
   const b = await chromium.launch();
   const errs=[];
   // Consent is two ticks on the welcome and join screens, recorded when the person continues.
@@ -19,7 +20,7 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
     const open = p.getByRole('checkbox', { checked: false });
     while (await open.count()) { await open.first().click(); await p.waitForTimeout(150); }
   };
-  const mk = async (url='/', agree=true) => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('https://www.google.com/**', r => r.fulfill({ contentType: 'text/html', body: '<title>weather today</title>search results' })); await p.goto('http://localhost:'+PORT+BASE+(url==='/'?'/':url)); await p.waitForTimeout(4000); return p; };
+  const mk = async (url='/', agree=true) => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.route('https://www.google.com/**', r => r.fulfill({ contentType: 'text/html', body: '<title>weather today</title>search results' })); await p.goto('http://localhost:'+PORT+BASE+(url==='/'||url==='signed-out'?'/':url)); await p.waitForTimeout(1500); if (url !== 'signed-out') await local.signIn(p); return p; };
   const tap = async (p, t, opts={}) => { if (t === 'Start a new couple' || t === 'Link our phones') await consent(p); await p.getByRole('button', { name: t, exact: !!opts.exact }).first().click({ timeout: 15000 }); await p.waitForTimeout(opts.wait ?? 1200); };
   const fill = (p, l, v) => p.getByLabel(l, { exact: false }).first().fill(v);
   const see = async (p, t, ms=12000) => { try { await p.getByText(t, { exact: false }).first().waitFor({ timeout: ms }); return true; } catch { return false; } };
@@ -27,7 +28,15 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   const body = (p) => p.locator('body').innerText();
 
   // ---------- Consent ----------
+  const S = await mk('signed-out', false);
+  ok('Signed out, only the email sign-in screen shows', await see(S, 'Email me a sign-in link') && !await S.getByRole('button', { name: 'Start a new couple' }).count());
+  await fill(S, 'Your email', 'stranger@example.com'); await tap(S, 'Email me a sign-in link');
+  ok('An address that is not on the list is refused', await see(S, 'isn’t on the list yet'));
+  ok('No account was made for it', await local.query("select count(*) from auth.users where email = 'stranger@example.com'") === '0');
+  await S.goto('about:blank'); await S.goto('http://localhost:'+PORT+BASE+'/join?code=ABC234#error=access_denied&error_code=otp_expired');
+  ok('A used or expired link says so', await see(S, 'expired or was already used'));
   const P0 = await mk('/', false);
+  ok('The sign-in tokens are gone from the address bar', !/access_token/.test(P0.url()), P0.url());
   ok('First screen asks for a name and two ticks, nothing more', await P0.getByRole('checkbox').count() === 2 && await see(P0, 'Start a new couple'));
   ok('Exit button is on the first screen', await P0.getByRole('button', { name: 'Quick exit' }).count() > 0);
   await fill(P0, 'Your first name', 'TestP0');
@@ -59,6 +68,7 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   ok('Wrong code is rejected with a message', await see(B0, 'doesn’t match'));
   const B = await mk('/join?code=' + code.toLowerCase());
   ok('Invite link prefills the code', (await B.getByLabel('Code').inputValue()) === code);
+  const bEmail = `tester${local.count()}@example.com`;
   await fill(B, 'Your first name', 'TestAlex'); await tap(B, 'Link our phones');
   ok('A moves on as soon as B joins, without refreshing', await see(A, 'what’s the problem for you'));
   const C = await mk();
@@ -126,20 +136,27 @@ const results=[]; const ok=(name, pass, extra='')=>{results.push([pass?'PASS':'F
   await B.getByRole('button', { name: /How okay.* 4/ }).click(); await B.getByRole('button', { name: /How heard.* 5/ }).click(); await tap(B, 'Finish');
   await B.reload(); await B.waitForTimeout(5000);
   ok('Reloading keeps B signed in on the summary', await see(B, 'Nice work'));
-  ok('Save-account card offered', await see(B, 'Save your account'));
+  ok('No save-your-phone card once signed in by email', !await B.getByText('Save your account').count());
   await tap(A, 'Start another conversation');
   ok('New conversation starts at "What\'s the problem?" on both', await see(A, 'what’s the problem for you') && await see(B, 'what’s the problem for you'));
+  // sign out and back in on another browser
+  await B.getByRole('button',{name:'Support and settings'}).click(); await B.waitForTimeout(500);
+  ok('Settings shows who is signed in', await see(B, 'Signed in as ' + bEmail));
+  await tap(B, 'Sign out');
+  ok('Signing out returns to the sign-in screen', await see(B, 'Email me a sign-in link'));
+  await fill(B, 'Your email', bEmail); await tap(B, 'Email me a sign-in link'); await see(B, 'Check your email');
+  await B.goto('about:blank'); await B.goto(await local.openLink(bEmail));
+  ok('Signing in again returns to the same conversation', await see(B, 'what’s the problem for you'));
   // leave
   await A.getByRole('button',{name:'Support and settings'}).click(); await A.waitForTimeout(800);
   ok('Settings shows support lines', await see(A, '1800RESPECT'));
   await tap(A, 'Leave and delete my account'); await tap(A, 'Yes, delete my account and data', { wait: 3000 });
-  ok('After deleting, A is asked for consent again', await A.getByRole('checkbox').count() === 2);
-  ok('A is back at the start after leaving', await see(A, 'Start a new couple'));
+  ok('After deleting, A is signed out', await see(A, 'Email me a sign-in link'));
   ok('B sees that joint conversations have ended', await see(B, 'Joint conversations have ended', 15000));
   
   await B.getByRole('button',{name:'Support and settings'}).click(); await B.waitForTimeout(800);
   await tap(B, 'Leave and delete my account'); await tap(B, 'Yes, delete my account and data', { wait: 3000 });
-  ok('B is back at the start after leaving', await see(B, 'Start a new couple'));
+  ok('B is signed out after leaving', await see(B, 'Email me a sign-in link'));
 
   // ---------- Scenario 2: no safety questions; quick exit ----------
   const A2 = await mk(), B2 = await mk();
