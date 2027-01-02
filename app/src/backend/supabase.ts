@@ -14,7 +14,8 @@ import {
   type Action, type Debrief, type Prep, type PrivateState, type Role, type SharedState,
   emptyPrivate, initialShared, reduce,
 } from '../flow/logic';
-import type { Backend, PhoneAuth, Snapshot } from './types';
+import { linkError, linkSession } from './signInLink';
+import type { Backend, EmailAuth, PhoneAuth, Snapshot } from './types';
 
 const FRIENDLY: Record<string, string> = {
   'code not found': 'That code doesn\u2019t match. Check your partner\u2019s screen.',
@@ -25,7 +26,13 @@ const FRIENDLY: Record<string, string> = {
   'Unsupported phone provider': 'Texted codes aren\u2019t switched on yet.',
   'already been registered': 'That number is already used by another Bothways account. Sign in with it instead.',
   'Signups not allowed for otp': 'No Bothways account uses that number yet.',
-  'For security purposes': 'Please wait a minute before asking for another code.',
+  'testers only': 'Bothways is in private testing, and that email address isn\u2019t on the list yet.',
+  // What Supabase says when the database refuses a new account (see 0003_testers.sql).
+  'Database error saving new user': 'Bothways is in private testing, and that email address isn\u2019t on the list yet.',
+  'not authorized': 'We can\u2019t send email to that address yet.',
+  'rate limit': 'Too many sign-in emails have been sent. Please try again in an hour.',
+  'validate email': 'That doesn\u2019t look like an email address.',
+  'For security purposes': 'Please wait a minute before asking for another one.',
 };
 
 function friendly(err: { message?: string } | null): Error {
@@ -45,11 +52,12 @@ export class SupabaseBackend implements Backend {
   private poll: ReturnType<typeof setInterval> | null = null;
   private lastFetch = 0;
   private listeners = new Set<() => void>();
-  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false, signedIn: false };
+  private snap: Snapshot = { loaded: false, role: null, shared: null, priv: emptyPrivate(), phone: null, email: null, consented: false, signedIn: false };
 
   constructor(url: string, anonKey: string) {
     this.db = createClient(url, anonKey, {
-      auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      // 'implicit' lets a sign-in link work in whichever browser opens it, not only the one that asked for it.
+      auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'implicit' },
     });
     this.init().catch(() => this.set({ loaded: true }));
   }
@@ -65,17 +73,22 @@ export class SupabaseBackend implements Backend {
   }
 
   private async init() {
+    // Opened from a sign-in link: this replaces whoever was signed in on this browser before.
+    if (linkSession) {
+      const { error } = await this.db.auth.setSession(linkSession);
+      if (error) this.linkError = 'That sign-in link didn\u2019t work. Ask for a new one.';
+    }
     const { data } = await this.db.auth.getSession();
     const user = data.session?.user ?? null;
-    if (!user) {
-      // No account until the person agrees to the consent screen (see acceptConsent).
+    // Guest sessions from before email sign-in don't count: they sign in like everyone else.
+    if (!user || user.is_anonymous) {
       this.set({ loaded: true, consented: false });
       return;
     }
     this.userId = user.id;
-    this.set({ phone: user.phone || null, signedIn: true });
+    this.set({ phone: user.phone || null, email: user.email || null });
     await Promise.all([this.loadMembership(), this.loadConsent()]);
-    this.set({ loaded: true });
+    this.set({ loaded: true, signedIn: true });
   }
 
   private async loadConsent() {
@@ -84,16 +97,10 @@ export class SupabaseBackend implements Backend {
   }
 
   async acceptConsent(version: string, items: string[]) {
-    if (!this.userId) {
-      // Guest account, created only once the person has agreed.
-      const res = await this.db.auth.signInAnonymously();
-      if (res.error || !res.data.user) throw friendly(res.error);
-      this.userId = res.data.user.id;
-    }
-    const { error } = await this.db.from('consents').upsert({ user_id: this.userId!, version, items, accepted_at: new Date().toISOString() });
+    if (!this.userId) throw new Error('Please sign in first.');
+    const { error } = await this.db.from('consents').upsert({ user_id: this.userId, version, items, accepted_at: new Date().toISOString() });
     if (error) throw friendly(error);
-    // Set together, so the screen never sees "signed in but not consented" in between.
-    this.set({ consented: version === CONSENT_VERSION, signedIn: true });
+    this.set({ consented: version === CONSENT_VERSION });
   }
 
   private async loadMembership() {
@@ -161,6 +168,16 @@ export class SupabaseBackend implements Backend {
         this.live = status === 'SUBSCRIBED';
       });
   }
+
+  private linkError = linkError;
+  readonly emailAuth: EmailAuth = {
+    linkError: () => this.linkError,
+    sendLink: async (email, returnTo) => {
+      const { error } = await this.db.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: returnTo } });
+      if (error) throw friendly(error);
+    },
+    signOut: async () => { await this.clearSession(); },
+  };
 
   readonly phoneAuth: PhoneAuth = {
     sendCode: async (phone, mode) => {
@@ -250,6 +267,11 @@ export class SupabaseBackend implements Backend {
   async reset() {
     const { error } = await this.db.rpc('delete_my_account');
     if (error) throw friendly(error);
+    await this.clearSession();
+  }
+
+  /** Forget this person on this device. */
+  private async clearSession() {
     if (this.channel) await this.db.removeChannel(this.channel);
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
@@ -257,10 +279,8 @@ export class SupabaseBackend implements Backend {
     this.live = false;
     this.coupleId = null;
     this.version = 0;
-    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null, consented: false, signedIn: false });
-    // The old session belongs to a deleted account: drop it and start a fresh guest one.
+    this.set({ role: null, shared: null, priv: emptyPrivate(), phone: null, email: null, consented: false, signedIn: false });
     await this.db.auth.signOut({ scope: 'local' }).catch(() => undefined);
     this.userId = null;
-    await this.init();
   }
 }

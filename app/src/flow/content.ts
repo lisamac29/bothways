@@ -73,7 +73,7 @@ export type WhyKey = keyof typeof WHY;
 // ---------- Consent and privacy (DRAFT wording: for legal review before real users) ----------
 
 /** Bump this when the wording changes, so everyone is asked again. */
-export const CONSENT_VERSION = '2026-12-3';
+export const CONSENT_VERSION = '2027-01-1';
 
 // Two ticks on the first screen.
 export const CONSENT_ITEMS = [
@@ -92,9 +92,9 @@ export const PRIVACY: { h: string; p: string[] }[] = [
     'Bothways is operated by lexpert.co Pty Ltd (ABN 69 696 968 377). You can contact us at privacy@bothways.group. In this policy, \u201cwe\u201d means that operator.',
   ] },
   { h: 'What we collect', p: [
+    'Your email address, which we use to sign you in. Your partner doesn\u2019t see it in the app.',
     'Your first name, and a code that links your account with your partner\u2019s.',
     'What you write during a conversation. Some of it is shared with your partner: the problem as you see it, the topic, what you appreciate, your pattern and your agreed steps. Your private preparation notes and your debrief ratings are only for you.',
-    'If you choose to save your account, your mobile number.',
     'Technical records needed to run the service, such as an account ID and the times you used it. We don\u2019t use advertising or tracking tools.',
   ] },
   { h: 'Why we collect it', p: [
@@ -102,7 +102,7 @@ export const PRIVACY: { h: string; p: string[] }[] = [
   ] },
   { h: 'Who can see it', p: [
     'Your partner sees only the items listed above as shared. If you delete your account, your partner\u2019s app says that joint conversations have ended.',
-    'Our service providers store and process information for us: Supabase, on Amazon Web Services servers in Sydney, Australia, for the database, and Twilio, to send sign-in codes by text if you save your mobile number. Twilio may process your number outside Australia, including in the United States.',
+    'Our service providers store and process information for us: Supabase, on Amazon Web Services servers in Sydney, Australia, for the database. Supabase also sends the sign-in emails, and may process your email address outside Australia to do that, including in the United States.',
     'We may disclose information if the law requires it, or to lessen a serious threat to someone\u2019s life, health or safety.',
   ] },
   { h: 'How long we keep it', p: [

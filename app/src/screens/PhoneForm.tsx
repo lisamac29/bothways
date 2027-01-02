@@ -49,7 +49,8 @@ export function PhoneForm({ mode, onDone }: { mode: Mode; onDone?: () => void })
 export function SavePhoneCard() {
   const snap = useSnapshot();
   const [open, setOpen] = useState(false);
-  if (!backend.phoneAuth) return null;
+  // Someone signed in by email can already come back on any device.
+  if (!backend.phoneAuth || snap.email) return null;
   if (snap.phone) return <Small style={{ marginTop: 12 }}>Account saved to {snap.phone}.</Small>;
   return (
     <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, marginTop: 14 }}>

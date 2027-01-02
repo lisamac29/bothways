@@ -9,6 +9,7 @@ import {
   type Action, type Prep, type PrivateState, type Role, type SharedState,
   REPAIRS, other, screenFor, softStartup, speakerOf,
 } from '../flow/logic';
+import { EmailSignIn, SignedInAs } from './EmailSignIn';
 import { PhoneForm, SavePhoneCard } from './PhoneForm';
 import { Consent, PrivacyPolicy, useConsent } from './Privacy';
 import { Cover, ExitTab, useCover } from './QuickExit';
@@ -53,7 +54,9 @@ export function Flow({ inviteCode }: { inviteCode?: string } = {}) {
     </View>
   );
   if (policy) return page(<PrivacyPolicy onBack={() => setPolicy(false)} />);
-  if (!snap.consented && snap.signedIn) return page(<Consent />);
+  if (backend.emailAuth && !snap.signedIn) return page(<EmailSignIn inviteCode={inviteCode} onPolicy={() => setPolicy(true)} />);
+  // Someone new agrees on the next screen, with their name. This is for a couple already under way when the wording changes.
+  if (!snap.consented && snap.role) return page(<Consent />);
   if (settings) {
     return page(
         <Settings
@@ -161,7 +164,7 @@ function Welcome({ onJoin, onPhone }: { onJoin: () => void; onPhone: () => void 
       <Button label="Start a new couple" disabled={!ready} onPress={() => run(withConsent(consent, () => backend.createCouple(name)), (e) => setErr(e.message))} />
       <Button kind="secondary" label="I have a code from my partner" onPress={onJoin} />
       {err ? <Text style={st.error}>{err}</Text> : null}
-      {backend.phoneAuth ? <Button kind="link" label="Saved your account? Sign in with your phone" onPress={onPhone} /> : null}
+      {backend.phoneAuth && !backend.emailAuth ? <Button kind="link" label="Saved your account? Sign in with your phone" onPress={onPhone} /> : null}
     </>
   );
 }
@@ -199,6 +202,11 @@ function inviteMessage(c: Ctx) {
   return `${c.me} has invited you to Bothways, an app for guided conversations as a couple. Open this link on your phone: ${inviteLink(c.sh.code)} (or enter code ${c.sh.code} in the app).`;
 }
 
+/** Opens the person's own email app with the invite written. They add the address and send it. */
+function emailInvite(c: Ctx) {
+  return Linking.openURL(`mailto:?subject=${encodeURIComponent(`${c.me} has invited you to Bothways`)}&body=${encodeURIComponent(inviteMessage(c))}`);
+}
+
 /** Share the invite: the share sheet where there is one, otherwise copy it. Returns a note to show, if any. */
 async function shareInvite(c: Ctx): Promise<string> {
   const message = inviteMessage(c);
@@ -222,6 +230,9 @@ function Invite({ c, onNext }: { c: Ctx; onNext: () => void }) {
       <Header title="Invite your partner" who={c.me} />
       <P>Send them an invite, or give them this code:</P>
       <Text style={st.code} selectable>{c.sh.code}</Text>
+      {!c.sh.joined ? (
+        <Button label="Email invite" onPress={() => run(emailInvite(c), () => setErr('No email app opened. Use Share invite instead.'))} />
+      ) : null}
       {!c.sh.joined ? (
         <Button kind="secondary" label="Share invite" onPress={() => run(shareInvite(c).then(setErr), () => setErr('Sharing isn\u2019t available here. Tell your partner the code instead.'))} />
       ) : null}
@@ -250,6 +261,7 @@ function ResourceList() {
 }
 
 function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: boolean; partner: string; onClose: () => void; onLeft: () => void; onPolicy: () => void }) {
+  const snap = useSnapshot();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -264,7 +276,7 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
       <Button kind="secondary" label="Back" onPress={onClose} />
       <Text style={st.section}>Support lines</Text>
       <ResourceList />
-      <SavePhoneCard />
+      {snap.email ? <SignedInAs email={snap.email} onDone={onLeft} /> : <SavePhoneCard />}
       <Text style={st.section}>Privacy</Text>
       <Button kind="link" label="Read the privacy policy" onPress={onPolicy} />
       <Small>Quick exit: the red Exit button on every screen hides Bothways at once. In the app it shows a weather screen; press and hold the temperature for 3 seconds to come back.</Small>
@@ -272,7 +284,7 @@ function Settings({ inCouple, partner, onClose, onLeft, onPolicy }: { inCouple: 
         <>
           <Text style={st.section}>Delete my account and data</Text>
           <P>
-            This deletes your account, your private notes, your ratings and any saved phone number.
+            This deletes your account, your private notes, your ratings and your sign-in details.
             {inCouple ? ` It also removes you from the couple. ${partner}\u2019s phone will say that joint conversations have ended.` : ''} This can{'\u2019'}t be undone.
           </P>
           {confirm ? (

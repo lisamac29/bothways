@@ -22,8 +22,8 @@ Wording is Bothways' own. The app names researchers only in a neutral credit lin
 
 ## Consent, privacy and quick exit
 
-- **Consent:** nobody gets an account until they tick two boxes on the first screen: 18 or older, and agreement
-  to the privacy policy. The agreement is saved in `consents`
+- **Consent:** people sign in by email first, with the privacy policy linked on that screen. Nobody can start or join
+  a couple until they tick two boxes: 18 or older, and agreement to the privacy policy. The agreement is saved in `consents`
   with the wording version (`CONSENT_VERSION` in `src/flow/content.ts`), and it is deleted with the account.
   Bump the version whenever the wording changes, and everyone is asked again.
 - **Privacy policy:** `PRIVACY` in `src/flow/content.ts`. **The wording is a draft for legal review**, and the
@@ -40,8 +40,8 @@ https://lisamac29.github.io/bothways/. Invite links point there, so a partner ca
 any phone or computer.
 
 - One-time setup: repository Settings > Pages > Source: **GitHub Actions**.
-- The address is unlisted and asks search engines not to index it, but it has no password:
-  anyone who has the link can open it. (Previously: share only with testers until the safety check had
+- The address is unlisted and asks search engines not to index it. Anyone who has the link can see the
+  sign-in screen, but only addresses on the tester list can get past it (see Email sign-in below). (Previously: share only with testers until the safety check had
   had clinical review.
 - To change the address, set the custom domain in the repository's Settings > Pages, then run the
   "Web version" workflow again. It builds the app for whatever address Pages reports. Phone builds
@@ -74,11 +74,30 @@ The bundle ID is `io.bothways.app` in `app.json`. Change it before the first iOS
 
 The app connects to the live **bothways** Supabase project in Sydney (`src/backend/config.ts`) by default. Run `npm run start:demo` for the one-phone demo with no database.
 
-The database is loaded from `supabase/migrations/0001_init.sql`. **Anonymous sign-ins must be on** (Authentication > Sign In / Providers > Allow anonymous sign-ins) or the app can't create couples. Swap anonymous sign-in for email or phone sign-in before launch.
+The database is loaded from `supabase/migrations/0001_init.sql`. Then run `0003_testers.sql`.
 
-### Texted-code sign-in (optional)
+### Email sign-in and the tester list
 
-People start anonymously, so nobody has to hand over a phone number to try it. They can then **save their account** with a mobile number (`updateUser({ phone })`, then `verifyOtp` with type `phone_change`), which keeps their couple. On a new phone, **Sign in with your phone** uses `signInWithOtp` and `verifyOtp` with type `sms`, without creating new accounts. Local numbers like `0412 345 678` are read as Australian.
+Everyone signs in with a one-time link sent to their email address (`signInWithOtp`). There are no passwords and no guest accounts. Guest sessions from before this change are asked to sign in.
+
+While Bothways is in testing, **the database** lets in only the addresses in `private.testers`, so editing the web page doesn't get round it. Nobody else can make an account, be sent a sign-in email, start or join a couple, or read anything. Keep the addresses out of this public repository, and add them in the Supabase SQL editor:
+
+```sql
+insert into private.testers (email) values ('name@example.com');   -- let someone in
+delete from private.testers where email = 'name@example.com';      -- shut them out
+update private.access set testers_only = false;                    -- open to everyone
+```
+
+Supabase settings it needs:
+
+- **Authentication > URL Configuration:** Site URL `https://lisamac29.github.io/bothways/`, and redirect URL `https://lisamac29.github.io/bothways/**` so invite codes survive signing in.
+- **Email sender:** Supabase's built-in sender only delivers to members of the Supabase organisation, and sends very few emails an hour. Set up custom SMTP (Authentication > Emails) before inviting anyone outside it. On the Free plan that also unlocks the email wording.
+
+Two people testing on one computer need separate browsers or a private window. A sign-in link signs in whichever browser opens it.
+
+### Texted-code sign-in (not in use)
+
+Email sign-in replaced this, so the app no longer shows it. The code is kept in case it's wanted later. People with a guest account could **save their account** with a mobile number (`updateUser({ phone })`, then `verifyOtp` with type `phone_change`), which keeps their couple. On a new phone, **Sign in with your phone** uses `signInWithOtp` and `verifyOtp` with type `sms`, without creating new accounts. Local numbers like `0412 345 678` are read as Australian.
 
 Setup: in Supabase, go to Authentication > Sign In / Providers > Phone. Turn it on and choose **Twilio Verify**, with the Account SID, Auth Token and Verify Service SID from Twilio. Twilio credentials live only in the Supabase dashboard, never in this repo.
 
@@ -103,8 +122,10 @@ Each partner opens the app on their own phone. One starts a couple and taps **Sh
 ## Tests
 
 ```sh
-node e2e/live-two-partner.js   # after `npx expo export --platform web`: two partners on the LIVE database, 45 checks
-npm run scenarios   # the ten made-up couples in e2e/scenarios.json, played on the LIVE database
+# These two use a local Postgres loaded with the real migrations (e2e/local-supabase.js), never the live database.
+EXPO_PUBLIC_SUPABASE_URL=http://localhost:8135 npx expo export --platform web
+PGUSER=postgres node e2e/two-partner.js   # two partners in two browsers, 61 checks
+PGUSER=postgres npm run scenarios         # the ten made-up couples in e2e/scenarios.json
 npm test            # conversation logic (turn order, timeouts, locks, no private fields in shared state)
 npm run typecheck
 PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on a local Postgres
@@ -126,5 +147,5 @@ PGHOST=... PGUSER=postgres ./supabase/tests/run.sh   # database privacy rules on
 
 - Decide whether to bring back any screening. It was removed by the owner's decision; a clinician's view is still worth having.
 - Decide with a clinician what the locked partner sees; even a neutral message can signal a disclosure.
-- Replace anonymous sign-in, add a quick-exit that needs a passcode to reopen, and get a Privacy Act review of data retention.
+- Set up custom SMTP, add a quick-exit that needs a passcode to reopen, and get a Privacy Act review of data retention.
 - Clocks: the timeout countdown uses each phone's own clock, so phones can disagree by a few seconds.

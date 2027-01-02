@@ -49,7 +49,7 @@ export function Button({ label, onPress, kind = 'primary', disabled }: { label: 
   );
 }
 
-export function Field(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; autoCapitalize?: 'none' | 'characters' | 'sentences' }) {
+export function Field(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; autoCapitalize?: 'none' | 'characters' | 'sentences'; keyboardType?: 'default' | 'email-address' }) {
   return (
     <View style={{ marginVertical: 8 }}>
       <Text style={s.label}>{props.label}</Text>
@@ -61,6 +61,8 @@ export function Field(props: { label: string; value: string; onChange: (v: strin
         placeholderTextColor="#9ca3af"
         multiline={props.multiline}
         autoCapitalize={props.autoCapitalize}
+        keyboardType={props.keyboardType}
+        autoComplete={props.keyboardType === 'email-address' ? 'email' : undefined}
         style={[s.input, props.multiline && { minHeight: 72, textAlignVertical: 'top' }]}
       />
     </View>
